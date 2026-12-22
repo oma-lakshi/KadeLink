@@ -40,3 +40,21 @@ fieldset.row .plain{grid-column:1/-1;justify-self:start;margin-top:.4rem}
 img{display:block;margin:1.5rem 0;mix-blend-mode:multiply}
 @keyframes in{from{opacity:0;transform:translateY(.7rem) rotate(-.7deg)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.aurora{position:fixed;inset:0;z-index:-1;background:#0d0b1f;overflow:hidden}
+.aurora i{position:absolute;width:90vmax;height:90vmax;border-radius:50%;filter:blur(90px);opacity:.75;animation:drift 14s ease-in-out infinite alternate,hue 24s linear infinite}
+.aurora i:nth-child(1){background:#3b6bff;top:-35vmax;left:-30vmax}
+.aurora i:nth-child(2){background:#ff4fa3;bottom:-50vmax;right:-30vmax;animation-delay:-6s}
+.aurora i:nth-child(3){background:#ff8a2a;bottom:-65vmax;left:-10vmax;animation-delay:-11s}
+@keyframes drift{to{transform:translate(20vmax,12vmax) scale(1.25)}}
+@keyframes hue{50%{filter:blur(90px) hue-rotate(70deg)}}
+.home{color:#fff;text-align:center}.home p{margin-inline:auto}.home [role=status]{color:#ffe27a}
+img.logo{width:9rem;margin:0 auto 1rem;mix-blend-mode:normal}.home h1::after{display:none}
+.composer{background:#17161ddd;border-radius:1.6rem;padding:1rem;display:flex;flex-wrap:wrap;gap:.7rem;justify-content:flex-end}
+textarea{width:100%;font:inherit;color:inherit;background:none;border:0;resize:vertical}
+.composer button,.composer .button{margin:0}.home .f{text-align:left}.home input{color:#fff;border-color:#fff6}.home input::placeholder{color:#fff9}
+.home .plain{color:#fff}.home a{color:#fff}
+.hero{position:relative;overflow:hidden;border-radius:1.5rem;padding:5rem 1.2rem 1rem;margin-bottom:1rem;color:#fff;isolation:isolate;background:linear-gradient(120deg,var(--a),var(--b),var(--a)) 0 0/300% 300%;animation:flow 12s ease infinite alternate}
+.sunset{--a:#c2410c;--b:#a21caf}.ocean{--a:#1d4ed8;--b:#0f766e}.leaf{--a:#166534;--b:#4d7c0f}.berry{--a:#6d28d9;--b:#be185d}
+.hero video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;filter:brightness(.55)}
+.hero h1::after{display:none}
+@keyframes flow{to{background-position:100% 100%}}

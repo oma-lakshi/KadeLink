@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@supabase/supabase-js'
 import QRCode from 'qrcode'
 import './style.css'
+import Dashboard from './Dashboard.jsx'
 
 const db = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_KEY)
 const google = () => db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.href } })
@@ -30,12 +31,13 @@ function Create({ session }) {
   const [answers, setAnswers] = useState({}), [live, setLive] = useState(null)
   const set = (k, v) => setShop({ ...shop, [k]: v })
 
+  const [idea, setIdea] = useState('')
   async function read(e) {
-    const file = e.target.files[0]; if (!file) return
-    setBusy(true); setMsg('Reading your photo…')
+    const file = e?.target.files[0]; if (e ? !file : !idea.trim()) return
+    setBusy(true); setMsg('Gemini is reading…')
     try {
       const r = await fetch('/api/read', { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ image: await shrink(file) }) })
+        body: JSON.stringify(file ? { image: await shrink(file) } : { text: idea }) })
       const d = await r.json(); if (!r.ok) throw new Error(d.error)
       setItems(d.items || []); setAi(d); if (d.shopName && !shop.name) set('name', d.shopName)
       setMsg(d.items?.length ? 'Check every name and price.' : 'No menu found. Answer a few questions instead.')
@@ -52,7 +54,7 @@ function Create({ session }) {
     setBusy(true)
     const slug = (shop.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'kade') + '-' + Math.random().toString(36).slice(2, 6)
     const modules = [...new Set(['menu', 'orders', ...(ai?.modules || []), shop.instagram && 'instagram', shop.hours && 'hours', shop.address && 'map'].filter(Boolean))]
-    const row = { ...shop, name: shop.name.trim(), whatsapp, slug, modules, instagram: shop.instagram.replace(/^@|.*instagram\.com\//, '').replace(/\/.*/, ''), brief: { answers, notes: ai?.notes || [] } }
+    const row = { ...shop, name: shop.name.trim(), whatsapp, slug, modules, instagram: shop.instagram.replace(/^@|.*instagram\.com\//, '').replace(/\/.*/, ''), brief: { answers, notes: ai?.notes || [], tagline: ai?.tagline, theme: ai?.theme } }
     const { data, error } = await db.from('shops').insert(row).select().single()
     if (error) { setBusy(false); return setMsg(error.message) }
     const res = await db.from('items').insert(items.map(({ en, si, ta, price }) => ({ shop_id: data.id, en, si, ta, price })))
@@ -62,14 +64,17 @@ function Create({ session }) {
   }
 
   if (live) return <main className="board"><h1>Your shop is open</h1><img src={live.qr} alt="QR code for your shop" width="240" />
-    <p><a href={live.url}>{live.url}</a></p><p>Print the code for your counter. Orders arrive on WhatsApp and in your <a href="/dashboard">dashboard</a>.</p></main>
-  return <main className="board">
-    <h1>Photograph your price list or sketch your site.</h1>
-    <p>Sinhala, Tamil and English. Orders go straight to your WhatsApp.</p>
-    {session === undefined ? null : !session ? <button onClick={google}>Sign in with Google</button>
-      : <><label className="button">Take a photo<input type="file" accept="image/*" onChange={read} disabled={busy} hidden /></label>{' '}
-        <a href="/dashboard">Dashboard</a>
-        <button className="plain" onClick={() => setAi({ questions: ['What should this page do for your shop?'], modules: [] })}>No photo? Answer questions instead</button></>}
+    <p><a href={live.url}>{live.url}</a></p><p>Print the code for your counter. Orders arrive on WhatsApp and in this shop’s own dashboard.</p><p><a href={`/s/${live.url.split('/s/')[1]}/dashboard`}>Open your shop dashboard</a></p></main>
+  return <><div className="aurora" aria-hidden="true"><i /><i /><i /></div><main className="board home">
+    <img className="logo" src="/logo.png" alt="KadeLink" />
+    <h1>What does your kade sell?</h1>
+    <p>Describe it or photograph your price list. Google Gemini builds your shop in Sinhala, Tamil and English.</p>
+    <div className="composer">
+      <textarea rows="3" aria-label="Describe your shop" placeholder="Bakery in Jaffna. Fish bun 80, tea 50…" value={idea} onChange={e => setIdea(e.target.value)} />
+      {session === undefined ? null : !session ? <button onClick={google}>Sign in with Google to build</button>
+        : <><label className="button">Add photo<input type="file" accept="image/*" onChange={read} disabled={busy} hidden /></label>
+          <button onClick={() => read()} disabled={busy || !idea.trim()}>Build my shop</button></>}
+    </div>
     <p role="status">{msg}</p>
     {ai && <>
       <Field label="Shop name" value={shop.name} onChange={e => set('name', e.target.value)} />
@@ -85,7 +90,7 @@ function Create({ session }) {
         <input aria-label="price" type="number" min="0" placeholder="Rs." value={x.price ?? ''} onChange={e => edit(i, 'price', e.target.value)} />
         <button className="plain" onClick={() => setItems(items.filter((_, n) => n !== i))}>Remove item</button></fieldset>)}
       <button onClick={publish} disabled={busy}>Publish shop</button></>}
-  </main>
+  </main></>
 }
 
 function Shop({ slug }) {
@@ -106,7 +111,9 @@ function Shop({ slug }) {
   const alert2 = m => document.getElementById('err').textContent = m
   const has = m => shop.modules.includes(m)
   return <main className="board" lang={lang}>
-    <h1>{shop.name}</h1>
+    <header className={`hero ${shop.brief?.theme || 'sunset'}`}>
+      {shop.video && <video src={shop.video} autoPlay muted loop playsInline />}
+      <h1>{shop.name}</h1><p>{shop.brief?.tagline?.[lang]}</p></header>
     <nav>{[['en', 'English'], ['si', 'සිංහල'], ['ta', 'தமிழ்']].map(([k, l]) => <button key={k} className="plain" aria-pressed={lang === k} onClick={() => setLang(k)}>{l}</button>)}</nav>
     {has('hours') && shop.hours && <p>Open: {shop.hours}</p>}
     {has('map') && shop.address && <p><a href={`https://www.google.com/maps/search/${encodeURIComponent(shop.address)}`}>{shop.address}</a></p>}
@@ -144,39 +151,10 @@ function Mfa({ onDone }) {
     <input inputMode="numeric" maxLength="6" value={code} onChange={e => setCode(e.target.value)} /><button onClick={verify}>Verify</button><p role="alert">{msg}</p></main>
 }
 
-function Dashboard({ session }) {
-  const [ok, setOk] = useState(false), [shop, setShop] = useState(), [orders, setOrders] = useState([]), [qr, setQr] = useState('')
-  const load = async () => {
-    const { data } = await db.from('shops').select('*, items(*)').eq('owner', session.user.id).order('created_at').limit(1).maybeSingle()
-    setShop(data); if (!data) return
-    const o = await db.from('orders').select('*').eq('shop_id', data.id).order('created_at', { ascending: false }).limit(50); setOrders(o.data || [])
-    setQr(await QRCode.toDataURL(`${location.origin}/s/${data.slug}`, { width: 320 }))
-  }
-  useEffect(() => { if (ok) { load(); const t = setInterval(load, 15000); return () => clearInterval(t) } }, [ok])
-  if (!ok) return <Mfa onDone={() => setOk(true)} />
-  if (shop === undefined) return <main className="board">Loading…</main>
-  if (!shop) return <main className="board"><h1>No shop yet</h1><a href="/">Create your shop</a></main>
-  const patch = async (t, id, v) => { await db.from(t).update(v).eq('id', id); load() }
-  const today = orders.filter(o => o.created_at.slice(0, 10) === new Date().toISOString().slice(0, 10))
-  return <main className="board"><h1>{shop.name}</h1>
-    <p>{today.length} orders today, Rs. {today.reduce((s, o) => s + +o.total, 0)}</p>
-    <p><a href={`/s/${shop.slug}`}>Open shop page</a> <button className="plain" onClick={() => db.auth.signOut().then(() => location.assign('/'))}>Sign out</button></p>
-    <h2>Orders</h2>{orders.length === 0 && <p>No orders yet. Print your QR code and put it on the counter.</p>}
-    {orders.map(o => <fieldset key={o.id}><b>#{o.id.slice(0, 4).toUpperCase()} {o.customer}</b> Rs. {o.total}
-      <br />{o.lines.map(l => `${l.qty} x ${l.name}`).join(', ')}{o.note && <><br />Note: {o.note}</>}
-      {o.phone && <><br /><a href={`tel:${o.phone.replace(/[^\d+]/g, '')}`}>{o.phone}</a></>}<br />
-      {['new', 'preparing', 'done'].map(s => <button key={s} className="plain" aria-pressed={o.status === s} onClick={() => patch('orders', o.id, { status: s })}>{s}</button>)}</fieldset>)}
-    <h2>Menu</h2>{shop.items.map(x => <fieldset key={x.id}>{x.en}{' '}
-      <input aria-label={`price of ${x.en}`} type="number" defaultValue={x.price} onBlur={e => patch('items', x.id, { price: e.target.value })} />
-      <button className="plain" onClick={() => patch('items', x.id, { available: !x.available })}>{x.available ? 'Mark sold out' : 'Back in stock'}</button></fieldset>)}
-    {qr && <><h2>Counter QR</h2><img src={qr} alt="Shop QR code" width="200" /></>}
-  </main>
-}
-
 function App() {
   const session = useSession(), path = location.pathname, m = path.match(/^\/s\/([a-z0-9-]+)/)
+  if (m && path.includes('/dashboard')) return session === undefined ? null : session ? <Dashboard db={db} session={session} slug={m[1]} Mfa={Mfa} /> : <main className="board"><h1>Owner sign in</h1><button onClick={google}>Sign in with Google</button></main>
   if (m) return <Shop slug={m[1]} />
-  if (path.startsWith('/dashboard')) return session === undefined ? null : session ? <Dashboard session={session} /> : <main className="board"><h1>Owner sign in</h1><button onClick={google}>Sign in with Google</button></main>
   return <Create session={session} />
 }
 createRoot(document.getElementById('root')).render(<App />)
