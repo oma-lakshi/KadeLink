@@ -31,16 +31,17 @@ function Create({ session }) {
   const [answers, setAnswers] = useState({}), [live, setLive] = useState(null)
   const set = (k, v) => setShop({ ...shop, [k]: v })
 
-  const [idea, setIdea] = useState('')
+  const [idea, setIdea] = useState(''), [photo, setPhoto] = useState(''), [look, setLook] = useState({ style: 'board', theme: 'sunset' })
   async function read(e) {
-    const file = e?.target.files[0]; if (e ? !file : !idea.trim()) return
+    const file = e?.target.files[0]; if (e ? !file : !(idea.trim() || photo)) return
     setBusy(true); setMsg('Gemini is reading…')
     try {
-      const r = await fetch('/api/read', { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify(file ? { image: await shrink(file) } : { text: idea }) })
-      const d = await r.json(); if (!r.ok) throw new Error(d.error)
-      setItems(d.items || []); setAi(d); if (d.shopName && !shop.name) set('name', d.shopName)
-      setMsg(d.items?.length ? 'Check every name and price.' : 'No menu found. Answer a few questions instead.')
+      const image = file ? await shrink(file) : photo; setPhoto(image)
+      const text = [idea, Object.entries(answers).map(([q, a]) => `${q} ${a}`).join('\n'), items.length ? 'Items so far: ' + JSON.stringify(items) : ''].join('\n').trim()
+      const r = await fetch('/api/read', { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ image: image || undefined, text }) })
+      const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || `Server error ${r.status}`)
+      setItems(d.items); setAi(d); setLook({ style: d.style, theme: d.theme }); if (d.shopName && !shop.name) set('name', d.shopName)
+      setMsg(d.questions.length ? 'A few things are missing. Answer below.' : 'Check the details and pick a look.')
     } catch (err) { setMsg(err.message) }
     setBusy(false)
   }
@@ -54,7 +55,7 @@ function Create({ session }) {
     setBusy(true)
     const slug = (shop.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'kade') + '-' + Math.random().toString(36).slice(2, 6)
     const modules = [...new Set(['menu', 'orders', ...(ai?.modules || []), shop.instagram && 'instagram', shop.hours && 'hours', shop.address && 'map'].filter(Boolean))]
-    const row = { ...shop, name: shop.name.trim(), whatsapp, slug, modules, instagram: shop.instagram.replace(/^@|.*instagram\.com\//, '').replace(/\/.*/, ''), brief: { answers, notes: ai?.notes || [], tagline: ai?.tagline, theme: ai?.theme } }
+    const row = { ...shop, name: shop.name.trim(), whatsapp, slug, modules, instagram: shop.instagram.replace(/^@|.*instagram\.com\//, '').replace(/\/.*/, ''), brief: { answers, notes: ai?.notes || [], tagline: ai?.tagline, ...look } }
     const { data, error } = await db.from('shops').insert(row).select().single()
     if (error) { setBusy(false); return setMsg(error.message) }
     const res = await db.from('items').insert(items.map(({ en, si, ta, price }) => ({ shop_id: data.id, en, si, ta, price })))
@@ -65,14 +66,14 @@ function Create({ session }) {
 
   if (live) return <main className="board"><h1>Your shop is open</h1><img src={live.qr} alt="QR code for your shop" width="240" />
     <p><a href={live.url}>{live.url}</a></p><p>Print the code for your counter. Orders arrive on WhatsApp and in this shop’s own dashboard.</p><p><a href={`/s/${live.url.split('/s/')[1]}/dashboard`}>Open your shop dashboard</a></p></main>
-  return <><div className="aurora" aria-hidden="true"><i /><i /><i /></div><main className="board home">
+  return <><div className="dusk" aria-hidden="true" /><main className="board home">
     <img className="logo" src="/logo.png" alt="KadeLink" />
-    <h1>What does your kade sell?</h1>
+    <h1>Your kade, online by tonight.</h1>
     <p>Describe it or photograph your price list. Google Gemini builds your shop in Sinhala, Tamil and English.</p>
-    <div className="composer">
+    <div className="pad">
       <textarea rows="3" aria-label="Describe your shop" placeholder="Bakery in Jaffna. Fish bun 80, tea 50…" value={idea} onChange={e => setIdea(e.target.value)} />
       {session === undefined ? null : !session ? <button onClick={google}>Sign in with Google to build</button>
-        : <><label className="button">Add photo<input type="file" accept="image/*" onChange={read} disabled={busy} hidden /></label>
+        : <><label className="button">Photograph price list<input type="file" accept="image/*" onChange={read} disabled={busy} hidden /></label>
           <button onClick={() => read()} disabled={busy || !idea.trim()}>Build my shop</button></>}
     </div>
     <p role="status">{msg}</p>
@@ -83,7 +84,14 @@ function Create({ session }) {
       <Field label="Instagram (optional)" placeholder="@yourshop" value={shop.instagram} onChange={e => set('instagram', e.target.value)} />
       <Field label="Opening hours (optional)" value={shop.hours} onChange={e => set('hours', e.target.value)} />
       <Field label="Address (optional)" value={shop.address} onChange={e => set('address', e.target.value)} />
-      {(ai.questions || []).map(q => <Field key={q} label={q} value={answers[q] || ''} onChange={e => setAnswers({ ...answers, [q]: e.target.value })} />)}
+      {ai.questions?.length > 0 && <section><h2>Gemini needs to know</h2>
+        {ai.questions.map(({ q, options }) => <div key={q}><Field label={q} value={answers[q] || ''} onChange={e => setAnswers({ ...answers, [q]: e.target.value })} />
+          {options.map(o => <button key={o} className="plain" aria-pressed={answers[q] === o} onClick={() => setAnswers({ ...answers, [q]: o })}>{o}</button>)}</div>)}
+        <button onClick={() => read()} disabled={busy}>Send answers</button></section>}
+      <h2>Pick a look</h2>
+      {[['style', ['board', 'paper', 'night', 'tiles']], ['theme', ['sunset', 'ocean', 'leaf', 'berry']]].map(([k, list]) => <div className="looks" key={k}>
+        {list.map(v => { const l = { ...look, [k]: v }; return <button key={v} className="look" aria-pressed={look[k] === v} onClick={() => setLook(l)}>
+          <span className={`mini s-${l.style}`}><span className={`hero ${l.theme}`}><b>{shop.name || 'Your kade'}</b></span><span>{items[0]?.en || 'First item'}<em>Rs. {items[0]?.price ?? '–'}</em></span></span>{v}</button> })}</div>)}
       {ai.notes?.length > 0 && <p>Sketched, but not built yet: {ai.notes.join('; ')}.</p>}
       {items.map((x, i) => <fieldset className="row" key={i}>
         {['en', 'si', 'ta'].map(k => <input key={k} aria-label={k} lang={k} value={x[k] || ''} onChange={e => edit(i, k, e.target.value)} />)}
@@ -110,7 +118,7 @@ function Shop({ slug }) {
   }
   const alert2 = m => document.getElementById('err').textContent = m
   const has = m => shop.modules.includes(m)
-  return <main className="board" lang={lang}>
+  return <main className={`board s-${shop.brief?.style || 'board'}`} lang={lang}>
     <header className={`hero ${shop.brief?.theme || 'sunset'}`}>
       {shop.video && <video src={shop.video} autoPlay muted loop playsInline />}
       <h1>{shop.name}</h1><p>{shop.brief?.tagline?.[lang]}</p></header>
