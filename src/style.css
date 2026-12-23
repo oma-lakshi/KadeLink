@@ -72,3 +72,22 @@ main.s-tiles li{background:#fff9;border:2px solid var(--ink);padding:.8rem;borde
 .phone h1{font-size:2rem}.phone ul li{grid-template-columns:auto 1fr auto;animation:in .4s both}
 .ghost{height:1.2rem;margin:1.4rem 0;border-radius:1rem;background:#8884;animation:pulse 1s infinite alternate}
 @keyframes pulse{to{opacity:.3}}
+.app{display:grid;grid-template-columns:16rem minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:.7rem;padding:1rem;background:#171717;color:#eee;font-size:.9rem}
+.side .plain{color:#eee;text-align:left}.side a{color:#eee;text-decoration:none}.side input{border-color:#fff3}
+.history{flex:1;overflow:auto;display:flex;flex-direction:column;gap:.5rem}.side [aria-current=true]{color:#f2c230}
+.acc{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}.acc i{width:2rem;height:2rem;border-radius:50%;background:#166534;display:grid;place-items:center;font-style:normal}.acc span{flex:1;overflow:hidden;text-overflow:ellipsis}
+.burger{display:none}
+.content{min-width:0;background:var(--wall)}
+.content .home{color:var(--ink);padding:0 clamp(1rem,4vw,3.5rem) 3rem}
+.top{margin:0 calc(-1*clamp(1rem,4vw,3.5rem));padding:2rem clamp(1rem,4vw,3.5rem) 3rem;color:#fff;background:linear-gradient(130deg,#1b1464,#7b2a8c,#d9435e,#f28c28)}
+.top img.logo{margin:0 0 1rem}.top .pad{max-width:56rem}.pad select{font:inherit;margin-right:.6rem}
+.home [role=status]{color:var(--red)}
+.grid{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))}
+.grid article,button.card{background:#fff9;padding:1rem;border-radius:1rem;text-align:left}.grid h3{margin:0}
+button.card{margin:0;text-decoration:none}button.card span{display:block;font-weight:500;font-size:.9rem}
+details{border-bottom:1px solid #8886;padding:.7rem 0}footer{margin-top:3rem}
+.editor{max-width:44rem}
+.points li{display:list-item}
+main.board{max-width:52rem}
+@media(max-width:760px){.app{display:block}.burger{display:block;margin:.7rem 1rem}.side{display:none;height:auto;position:static}.side.open{display:flex}}
