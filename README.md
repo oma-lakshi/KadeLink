@@ -1,6 +1,12 @@
 # KadeLink
+**Problem:** small Sri Lankan shops take orders by phone and paper, and have no website in their customers' language.
+**Solution:** describe the shop or photograph its price list. AI builds a Sinhala, Tamil and English shop page with a QR code, WhatsApp orders and an owner dashboard.
+**Built with:** React, Vite, Cloudflare Pages Functions, Supabase (Postgres, row level security, Google sign-in, MFA), Gemini with a Groq backup.
+**Decisions:** prices come from the database, not the browser. AI output is clamped. Busy models are retried and replaced, and each step streams to the build page.
+
+## Setup
 1. `npm install`
-2. Supabase: run schema.sql then migration2.sql; enable Google sign-in and Auth > MFA (TOTP); add your site URLs to redirects.
+2. Supabase: run schema.sql then migration2.sql, migration3_security.sql and migration4.sql, in that order; enable Google sign-in and Auth > MFA (TOTP); add your site URLs to redirects.
 3. Copy .env.example to .env (VITE_ lines) and .dev.vars (the rest).
 4. `npm run build` then `npx wrangler pages dev dist` (runs the photo reader too).
 5. Cloudflare Pages: build `npm run build`, output `dist`, add all variables.

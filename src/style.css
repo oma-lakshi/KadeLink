@@ -64,3 +64,11 @@ main.s-night,.mini.s-night{--wall:#101329;--ink:#f6f3ff;background:var(--wall);c
 main.s-night{max-width:none;min-height:100vh;padding-inline:max(1.5rem,calc(50% - 15.5rem))}
 .s-night .order{background:var(--wall)}.s-night input::placeholder{color:#fff8}
 main.s-tiles li{background:#fff9;border:2px solid var(--ink);padding:.8rem;border-radius:1rem 0}
+.build{max-width:62rem;margin:0 auto;padding:2rem 1.5rem;display:grid;gap:2rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr))}
+.build ol{list-style:none;padding:0}.build ol li{display:block;margin:.6rem 0;animation:in .3s both}
+.build ol li::before{content:'✓ ';color:#166534}.build ol li.now::before{content:'● ';color:var(--red)}
+.phone{border:8px solid #10231b;border-radius:2rem;padding:.8rem;min-height:32rem;background:var(--wall);color:var(--ink)}
+.phone.s-night{--wall:#101329;--ink:#f6f3ff}.phone.s-paper{font-family:Georgia,serif}
+.phone h1{font-size:2rem}.phone ul li{grid-template-columns:auto 1fr auto;animation:in .4s both}
+.ghost{height:1.2rem;margin:1.4rem 0;border-radius:1rem;background:#8884;animation:pulse 1s infinite alternate}
+@keyframes pulse{to{opacity:.3}}

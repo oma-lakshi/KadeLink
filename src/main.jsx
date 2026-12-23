@@ -31,15 +31,29 @@ function Create({ session }) {
   const [answers, setAnswers] = useState({}), [live, setLive] = useState(null)
   const set = (k, v) => setShop({ ...shop, [k]: v })
 
-  const [idea, setIdea] = useState(''), [photo, setPhoto] = useState(''), [look, setLook] = useState({ style: 'board', theme: 'sunset' })
+  const [log, setLog] = useState([]), [view, setView] = useState('edit')
+  useEffect(() => { const back = () => setView(location.pathname === '/build' ? 'build' : 'edit'); addEventListener('popstate', back); return () => removeEventListener('popstate', back) }, [])
+  const go = v => { history.pushState({}, '', v === 'build' ? '/build' : '/'); setView(v); scrollTo(0, 0) }
+  const [idea, setIdea] = useState(() => sessionStorage.getItem('idea') || ''), [photo, setPhoto] = useState(''), [look, setLook] = useState({ style: 'board', theme: 'sunset' })
   async function read(e) {
     const file = e?.target.files[0]; if (e ? !file : !(idea.trim() || photo)) return
-    setBusy(true); setMsg('Gemini is reading…')
+    setBusy(true); setMsg(''); setLog([]); go('build')
     try {
       const image = file ? await shrink(file) : photo; setPhoto(image)
       const text = [idea, Object.entries(answers).map(([q, a]) => `${q} ${a}`).join('\n'), items.length ? 'Items so far: ' + JSON.stringify(items) : ''].join('\n').trim()
       const r = await fetch('/api/read', { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ image: image || undefined, text }) })
-      const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || `Server error ${r.status}`)
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Server error ${r.status}`)
+      const reader = r.body.pipeThrough(new TextDecoderStream()).getReader()
+      let buf = '', d
+      for (;;) {
+        const { value, done } = await reader.read(); if (done) break
+        const lines = (buf + value).split('\n'); buf = lines.pop()
+        for (const line of lines) {
+          const e = JSON.parse(line); if (e.error) throw new Error(e.error)
+          setLog(l => [...l, e.step]); if (e.result) d = e.result
+        }
+      }
+      if (!d) throw new Error('Connection dropped. Press Try again.')
       setItems(d.items); setAi(d); setLook({ style: d.style, theme: d.theme }); if (d.shopName && !shop.name) set('name', d.shopName)
       setMsg(d.questions.length ? 'A few things are missing. Answer below.' : 'Check the details and pick a look.')
     } catch (err) { setMsg(err.message) }
@@ -66,12 +80,21 @@ function Create({ session }) {
 
   if (live) return <main className="board"><h1>Your shop is open</h1><img src={live.qr} alt="QR code for your shop" width="240" />
     <p><a href={live.url}>{live.url}</a></p><p>Print the code for your counter. Orders arrive on WhatsApp and in this shop’s own dashboard.</p><p><a href={`/s/${live.url.split('/s/')[1]}/dashboard`}>Open your shop dashboard</a></p></main>
+  if (view === 'build') return <main className="build">
+    <section><h2>{busy ? 'Building your shop…' : ai && !msg ? 'Your shop is ready to check' : 'Build paused'}</h2>
+      <ol aria-live="polite">{log.map((x, i) => <li key={i} className={busy && i === log.length - 1 ? 'now' : ''}>{x}</li>)}</ol>
+      <p role="status">{msg}</p>
+      {!busy && <>{msg ? <button onClick={() => read()}>Try again</button> : <button onClick={() => go('edit')}>{ai?.questions.length ? 'Answer questions' : 'Review and publish'}</button>} <button className="plain" onClick={() => go('edit')}>Back</button></>}</section>
+    <section className={`phone s-${look.style}`} aria-label="Live preview">
+      <header className={`hero ${look.theme}`}><h1>{shop.name || 'Your kade'}</h1><p>{ai?.tagline?.en}</p></header>
+      {busy ? [0, 1, 2].map(i => <div className="ghost" key={i} />) : <ul>{items.map((x, i) => <li key={i} style={{ animationDelay: `${i * .12}s` }}><span>{x.en}</span><i /><b>Rs. {x.price ?? '–'}</b></li>)}</ul>}</section>
+  </main>
   return <><div className="dusk" aria-hidden="true" /><main className="board home">
     <img className="logo" src="/logo.png" alt="KadeLink" />
     <h1>Your kade, online by tonight.</h1>
-    <p>Describe it or photograph your price list. Google Gemini builds your shop in Sinhala, Tamil and English.</p>
+    <p>Describe it or photograph your price list. AI builds your shop in Sinhala, Tamil and English.</p>
     <div className="pad">
-      <textarea rows="3" aria-label="Describe your shop" placeholder="Bakery in Jaffna. Fish bun 80, tea 50…" value={idea} onChange={e => setIdea(e.target.value)} />
+      <textarea rows="3" aria-label="Describe your shop" placeholder="Bakery in Jaffna. Fish bun 80, tea 50…" value={idea} onChange={e => { setIdea(e.target.value); sessionStorage.setItem('idea', e.target.value) }} />
       {session === undefined ? null : !session ? <button onClick={google}>Sign in with Google to build</button>
         : <><label className="button">Photograph price list<input type="file" accept="image/*" onChange={read} disabled={busy} hidden /></label>
           <button onClick={() => read()} disabled={busy || !idea.trim()}>Build my shop</button></>}
@@ -84,7 +107,7 @@ function Create({ session }) {
       <Field label="Instagram (optional)" placeholder="@yourshop" value={shop.instagram} onChange={e => set('instagram', e.target.value)} />
       <Field label="Opening hours (optional)" value={shop.hours} onChange={e => set('hours', e.target.value)} />
       <Field label="Address (optional)" value={shop.address} onChange={e => set('address', e.target.value)} />
-      {ai.questions?.length > 0 && <section><h2>Gemini needs to know</h2>
+      {ai.questions?.length > 0 && <section><h2>A few more details</h2>
         {ai.questions.map(({ q, options }) => <div key={q}><Field label={q} value={answers[q] || ''} onChange={e => setAnswers({ ...answers, [q]: e.target.value })} />
           {options.map(o => <button key={o} className="plain" aria-pressed={answers[q] === o} onClick={() => setAnswers({ ...answers, [q]: o })}>{o}</button>)}</div>)}
         <button onClick={() => read()} disabled={busy}>Send answers</button></section>}
