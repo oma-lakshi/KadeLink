@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 
 import QRCode from 'qrcode'
 import Products from './Products.jsx'
+import Editor from './Editor.jsx'
+import { uploadPhoto } from './Products.jsx'
 import { download } from './export.js'
 const STATUS = ['new', 'confirmed', 'shipped', 'completed', 'cancelled']
 const ref = o => o.id.slice(0, 4).toUpperCase()
@@ -43,7 +45,7 @@ export default function Dashboard({ db, session, slug, Mfa }) {
     <p><small>Your shop link: {location.origin}/s/{slug}</small></p>
     {qr && <p><a href={qr} download={`${slug}-qr.png`}><img src={qr} alt="QR code for your shop" width="160" /></a><small>Tap the code to download and print it.</small></p>}
     {!shop.items.length && <p><b>Your website is live. Now open “products” and add what you sell.</b></p>}
-    {chips(['orders', 'products', 'settings'], tab, setTab)}
+    {chips(['orders', 'products', 'design', 'settings'], tab, setTab)}
     <p role="status">{msg}</p>
     {tab === 'orders' && <>
       <textarea rows="3" aria-label="Check a WhatsApp order" placeholder="Paste a WhatsApp order to check it" value={paste} onChange={e => setPaste(e.target.value)} />
@@ -57,8 +59,11 @@ export default function Dashboard({ db, session, slug, Mfa }) {
     {tab === 'products' && <>{shop.items.map(x => <fieldset key={x.id}>{x.en}
       <input type="number" aria-label={`price of ${x.en}`} defaultValue={x.price} onBlur={e => +e.target.value !== +x.price && patch('items', x.id, { price: e.target.value })} />
       <button className="plain" onClick={() => patch('items', x.id, { available: !x.available })}>{x.available ? 'Mark sold out' : 'Back in stock'}</button>
-      <button className="plain" onClick={() => confirm(`Delete ${x.en}?`) && save(db.from('items').delete().eq('id', x.id))}>Delete</button></fieldset>)}
+      <button className="plain" onClick={() => confirm(`Delete ${x.en}?`) && save(db.from('items').delete().eq('id', x.id))}>Delete</button>
+      <label className="plain">{x.image ? 'Change photo' : 'Add photo'}<input type="file" accept="image/*" hidden onChange={async e => { const f = e.target.files[0]; if (!f) return; try { patch('items', x.id, { image: await uploadPhoto(db, session.user.id, f) }) } catch { setMsg('Could not upload that photo.') } }} /></label>
+      {x.image && <img src={x.image} alt="" width="90" />}</fieldset>)}
       <Products db={db} uid={session.user.id} shop={shop} save={save} setMsg={setMsg} /></>}
+    {tab === 'design' && <Editor db={db} uid={session.user.id} shop={shop} save={save} setMsg={setMsg} />}
     {tab === 'settings' && <>
       {['name', 'whatsapp', 'email', 'hours', 'address'].map(k => <label className="f" key={k}>{k}<input defaultValue={shop[k] || ''} onBlur={e => e.target.value !== (shop[k] || '') && patch('shops', shop.id, { [k]: e.target.value })} /></label>)}
       <label className="button">Upload shop video<input type="file" accept="video/mp4,video/webm" onChange={upload} hidden /></label></>}

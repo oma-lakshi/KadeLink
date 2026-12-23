@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js'
 import QRCode from 'qrcode'
 import './style.css'
 import { Side, Landing, STYLES, THEMES } from './Shell.jsx'
+import Shop from './Site.jsx'
 import Dashboard from './Dashboard.jsx'
 
 const db = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_KEY)
@@ -38,14 +39,17 @@ function Create({ session }) {
   const [idea, setIdea] = useState(() => sessionStorage.getItem('idea') || ''), [photo, setPhoto] = useState(''), [look, setLook] = useState({ style: 'board', theme: 'sunset' })
   const [asked, setAsked] = useState([]), [pick, setPick] = useState({ style: '', theme: '' }), [id, setId] = useState(() => String(Date.now()))
   const uid = session?.user.id, key = `kade-drafts-${uid}`, [drafts, setDrafts] = useState([])
+  const [pub, setPub] = useState(''), [mine, setMine] = useState([])
+  useEffect(() => { if (uid) db.from('shops').select('name,slug').eq('owner', uid).then(({ data }) => setMine(data || [])) }, [uid])
+  const done = mine.find(s => s.slug === pub || s.name === shop.name.trim())
   const stored = () => { try { return JSON.parse(localStorage.getItem(key)) || [] } catch { return [] } }
   useEffect(() => { if (uid) setDrafts(stored()) }, [uid])
   useEffect(() => {
     if (!uid || !ai) return
-    const list = [{ id, title: shop.name || idea.slice(0, 40) || 'Untitled shop', idea, shop, items, ai, answers, look, asked, pick }, ...stored().filter(d => d.id !== id)].slice(0, 20)
+    const list = [{ id, title: shop.name || idea.slice(0, 40) || 'Untitled shop', idea, shop, items, ai, answers, look, asked, pick, slug: pub }, ...stored().filter(d => d.id !== id)].slice(0, 20)
     setDrafts(list); try { localStorage.setItem(key, JSON.stringify(list)) } catch {}
   }, [ai, shop, items, answers, look])
-  const openDraft = d => { if (busy) return; setId(d.id); setIdea(d.idea); setShop(d.shop); setItems(d.items); setAi(d.ai); setAnswers(d.answers); setLook(d.look); setAsked(d.asked); setPick(d.pick); setPhoto(''); setLog([]); setMsg(''); go(d.ai.questions.length ? 'build' : 'edit') }
+  const openDraft = d => { if (busy) return; setId(d.id); setPub(d.slug || ''); setIdea(d.idea); setShop(d.shop); setItems(d.items); setAi(d.ai); setAnswers(d.answers); setLook(d.look); setAsked(d.asked); setPick(d.pick); setPhoto(''); setLog([]); setMsg(''); go(d.ai.questions.length ? 'build' : 'edit') }
   const fresh = () => { sessionStorage.removeItem('idea'); location.href = '/' }
   async function read(e) {
     const file = e?.target.files[0]; if (e ? !file : !(idea.trim() || photo)) return
@@ -85,6 +89,7 @@ function Create({ session }) {
     const row = { ...shop, name: shop.name.trim(), whatsapp, slug, modules, instagram: shop.instagram.replace(/^@|.*instagram\.com\//, '').replace(/\/.*/, ''), brief: { tagline: ai?.tagline, about: ai?.about, highlights: ai?.highlights, faq: ai?.faq, ...look } }
     const { data, error } = await db.from('shops').insert(row).select().single()
     if (error) { setBusy(false); return setMsg(error.message) }
+    try { localStorage.setItem(key, JSON.stringify(stored().map(d => d.id === id ? { ...d, slug } : d))) } catch {}
     location.href = `/s/${slug}/dashboard`
   }
 
@@ -115,6 +120,7 @@ function Create({ session }) {
           <button onClick={() => read()} disabled={busy || !idea.trim()}>Build my shop</button></>}
     </div></div>
     <p role="status">{msg}</p>
+    {mine.length > 0 && <section><h2>Your shops</h2>{mine.map(s => <p key={s.slug}><b>{s.name}</b><br /><a href={`/s/${s.slug}`}>{location.host}/s/{s.slug}</a><br /><a href={`/s/${s.slug}/dashboard`}>Dashboard</a></p>)}</section>}
     {!ai ? <Landing onExample={t => { setIdea(t); scrollTo({ top: 0, behavior: 'smooth' }) }} /> : <div className="editor">
       <Field label="Shop name" value={shop.name} onChange={e => set('name', e.target.value)} />
       <Field label="WhatsApp number for orders" inputMode="tel" value={shop.whatsapp} onChange={e => set('whatsapp', e.target.value)} />
@@ -126,47 +132,9 @@ function Create({ session }) {
       {ai.about && <p>{ai.about}</p>}
       <Field label="Contact email (optional)" type="email" value={shop.email} onChange={e => set('email', e.target.value)} />
       <p>Products come next: add them in your dashboard after publishing.</p>
-      <button onClick={publish} disabled={busy}>Publish shop</button></div>}
+      {done ? <p><b>Published.</b> <a href={`/s/${done.slug}`}>{location.host}/s/{done.slug}</a><br /><a href={`/s/${done.slug}/dashboard`}>Open dashboard</a></p>
+        : <button onClick={publish} disabled={busy}>Publish shop</button>}</div>}
   </main>)
-}
-
-function Shop({ slug }) {
-  const [shop, setShop] = useState(), [lang, setLang] = useState('en'), [cart, setCart] = useState({}), [who, setWho] = useState({ name: '', phone: '', note: '' })
-  useEffect(() => { db.from('shops').select('*, items(*)').eq('slug', slug).maybeSingle().then(({ data }) => setShop(data)) }, [slug])
-  if (shop === undefined) return <main className="board">Opening…</main>
-  if (!shop) return <main className="board">No shop at this link. Check the address.</main>
-  const picked = shop.items.filter(x => cart[x.id] > 0), total = picked.reduce((s, x) => s + x.price * cart[x.id], 0)
-  const add = (id, d) => setCart({ ...cart, [id]: Math.max(0, (cart[id] || 0) + d) })
-  async function order() {
-    if (!who.name.trim()) return alert2('Add your name so the shop knows who to call.')
-    const lines = picked.map(x => ({ name: x.en, qty: cart[x.id], price: x.price }))
-    const { data: id, error } = await db.rpc('place_order', { p_shop: shop.id, p_customer: who.name, p_phone: who.phone, p_note: who.note, p_lines: picked.map(x => ({ id: x.id, qty: cart[x.id] })) })
-    if (error) return alert2('Could not send the order. Try again in a minute.')
-    const text = `Order #${id.slice(0, 4).toUpperCase()} for ${shop.name}\nName: ${who.name}${who.phone ? '\nPhone: ' + who.phone : ''}\n${lines.map(l => `${l.qty} x ${l.name}`).join('\n')}\nTotal Rs. ${total}${who.note ? '\nNote: ' + who.note : ''}`
-    location.href = `https://wa.me/${shop.whatsapp}?text=${encodeURIComponent(text)}`
-  }
-  const alert2 = m => document.getElementById('err').textContent = m
-  const has = m => shop.modules.includes(m)
-  return <main className={`board s-${shop.brief?.style || 'board'}`} lang={lang}>
-    <header className={`hero ${shop.brief?.theme || 'sunset'}`}>
-      {shop.video && <video src={shop.video} autoPlay muted loop playsInline />}
-      <h1>{shop.name}</h1><p>{shop.brief?.tagline?.[lang]}</p></header>
-    <nav>{[['en', 'English'], ['si', 'සිංහල'], ['ta', 'தமிழ்']].map(([k, l]) => <button key={k} className="plain" aria-pressed={lang === k} onClick={() => setLang(k)}>{l}</button>)}</nav>
-    {has('hours') && shop.hours && <p>Open: {shop.hours}</p>}
-    {has('map') && shop.address && <p><a href={`https://www.google.com/maps/search/${encodeURIComponent(shop.address)}`}>{shop.address}</a></p>}
-    {has('instagram') && /^[\w.]{1,30}$/.test(shop.instagram || '') && <p><a href={`https://instagram.com/${shop.instagram}`}>Follow @{shop.instagram} on Instagram</a></p>}
-    {shop.email && <p><a href={`mailto:${shop.email}`}>{shop.email}</a></p>}
-    {!shop.items.length && <p>Products are coming soon.</p>}
-    <ul>{shop.items.filter(x => x.available).map(x => <li key={x.id} className={cart[x.id] ? 'on' : ''}><span>{x.image && <img className="thumb" src={x.image} alt="" />}{x[lang] || x.en}</span><i /><b>Rs. {x.price}</b>
-      <span className="qty"><button className="step" aria-label="less" onClick={() => add(x.id, -1)}>−</button>{cart[x.id] || 0}<button className="step" aria-label="more" onClick={() => add(x.id, 1)}>+</button></span></li>)}</ul>
-    {shop.brief?.about && <><h2>About us</h2><p>{shop.brief.about}</p><ul className="points">{shop.brief.highlights?.map(h => <li key={h}>{h}</li>)}</ul></>}
-    {shop.brief?.faq?.map(f => <details key={f.q}><summary>{f.q}</summary><p>{f.a}</p></details>)}
-    {total > 0 && <section className="order">
-      <input placeholder="Your name" value={who.name} onChange={e => setWho({ ...who, name: e.target.value })} />
-      <input placeholder="Your phone (optional)" inputMode="tel" value={who.phone} onChange={e => setWho({ ...who, phone: e.target.value })} />
-      <input placeholder="Note (optional)" value={who.note} onChange={e => setWho({ ...who, note: e.target.value })} />
-      <p id="err" role="alert" /><small>Your name and phone go only to this shop.</small><button onClick={order}>Send order on WhatsApp, Rs. {total}</button></section>}
-  </main>
 }
 
 function Mfa({ onDone }) {
@@ -197,7 +165,7 @@ function Mfa({ onDone }) {
 function App() {
   const session = useSession(), path = location.pathname, m = path.match(/^\/s\/([a-z0-9-]+)/)
   if (m && path.includes('/dashboard')) return session === undefined ? null : session ? <Dashboard db={db} session={session} slug={m[1]} Mfa={Mfa} /> : <main className="board"><h1>Owner sign in</h1><button onClick={google}>Sign in with Google</button></main>
-  if (m) return <Shop slug={m[1]} />
+  if (m) return <Shop db={db} slug={m[1]} />
   return <Create session={session} />
 }
 createRoot(document.getElementById('root')).render(<App />)
