@@ -1,23 +1,30 @@
 import { useEffect, useState } from 'react'
 export const STYLES = ['board', 'paper', 'night', 'tiles'], THEMES = ['sunset', 'ocean', 'leaf', 'berry']
 
-export function Side({ db, session, google, drafts, current, onOpen, onNew }) {
-  const [q, setQ] = useState(''), [shops, setShops] = useState([]), [open, setOpen] = useState(false)
+export function Side({ db, session, google, drafts, current, onOpen, onNew, onDelete }) {
+  const [menu, setMenu] = useState(), [gone, setGone] = useState([]), [q, setQ] = useState(''), [shops, setShops] = useState([]), [open, setOpen] = useState(false)
   const uid = session?.user.id
   useEffect(() => { if (uid) db.from('shops').select('name,slug').eq('owner', uid).then(({ data }) => setShops(data || [])) }, [uid, current])
   const match = x => (x || '').toLowerCase().includes(q.toLowerCase())
   const who = session?.user.user_metadata?.full_name || session?.user.email
-  return <><button className="plain burger" aria-expanded={open} onClick={() => setOpen(!open)}>☰ Menu</button>
+  const at = (e, items) => { e.preventDefault(); setMenu({ x: Math.min(e.clientX, innerWidth - 190), y: Math.min(e.clientY, innerHeight - 190), items }) }
+  const draftMenu = d => [['Open', () => onOpen(d)], ['Delete', () => confirm(`Delete “${d.title}” from history?`) && onDelete(d.id)]]
+  const shopMenu = s => [['Dashboard', () => location.href = `/s/${s.slug}/dashboard`], ['View site', () => open_(`/s/${s.slug}`)], ['Copy link', () => navigator.clipboard.writeText(`${location.origin}/s/${s.slug}`)],
+    ['Delete shop', async () => { if (!confirm(`Delete ${s.name}, its products and orders?`)) return
+      const { data } = await db.from('shops').delete().eq('slug', s.slug).select()
+      data?.length ? setGone([...gone, s.slug]) : alert('Could not delete. Open its dashboard, enter your code, then try again.') }]]
+  const open_ = url => window.open(url, '_blank', 'noopener')
+  return <>{menu && <div className="shade" onClick={() => setMenu()}><div className="ctx" role="menu" style={{ left: menu.x, top: menu.y }}>{menu.items.map(([l, f]) => <button role="menuitem" key={l} className="plain" onClick={f}>{l}</button>)}</div></div>}<button className="plain burger" aria-expanded={open} onClick={() => setOpen(!open)}>☰ Menu</button>
     <aside className={open ? 'side open' : 'side'}>
       <b>KadeLink</b>
       <button className="plain" onClick={onNew}>＋ New shop</button>
       <input type="search" placeholder="Search" aria-label="Search history" value={q} onChange={e => setQ(e.target.value)} />
       <div className="history">
         <small>History</small>
-        {drafts.filter(d => match(d.title)).map(d => <button key={d.id} className="plain" aria-current={d.id === current} onClick={() => { setOpen(false); onOpen(d) }}>{d.title}</button>)}
+        {drafts.filter(d => match(d.title)).map(d => <div className="entry" key={d.id} onContextMenu={e => at(e, draftMenu(d))}><button className="plain" aria-current={d.id === current} onClick={() => { setOpen(false); onOpen(d) }}>{d.title}</button><button className="plain" aria-label="Options" onClick={e => at(e, draftMenu(d))}>⋯</button></div>)}
         {!drafts.length && <p>Your builds appear here.</p>}
         <small>Published shops</small>
-        {shops.filter(s => match(s.name)).map(s => <a key={s.slug} href={`/s/${s.slug}/dashboard`}>{s.name}</a>)}
+        {shops.filter(s => match(s.name) && !gone.includes(s.slug)).map(s => <div className="entry" key={s.slug} onContextMenu={e => at(e, shopMenu(s))}><a href={`/s/${s.slug}/dashboard`}>{s.name}</a><button className="plain" aria-label="Options" onClick={e => at(e, shopMenu(s))}>⋯</button></div>)}
       </div>
       {session ? <div className="acc"><i>{who[0].toUpperCase()}</i><span>{who}</span><button className="plain" onClick={() => db.auth.signOut().then(() => location.reload())}>Sign out</button></div>
         : <button onClick={google}>Sign in with Google</button>}

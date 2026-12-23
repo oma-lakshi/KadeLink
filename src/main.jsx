@@ -28,7 +28,7 @@ const Field = ({ label, ...p }) => <label className="f">{label}<input {...p} /><
 
 function Create({ session }) {
   const [items, setItems] = useState([]), [ai, setAi] = useState(null), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false)
-  const [shop, setShop] = useState({ name: '', whatsapp: '', instagram: '', objective: '', hours: '', address: '' })
+  const [shop, setShop] = useState({ name: '', whatsapp: '', instagram: '', objective: '', hours: '', address: '', email: '' })
   const [answers, setAnswers] = useState({}), [live, setLive] = useState(null)
   const set = (k, v) => setShop({ ...shop, [k]: v })
 
@@ -67,7 +67,7 @@ function Create({ session }) {
       }
       if (!d) throw new Error('Connection dropped. Press Try again.')
       setItems(d.items); setAi(d); setLook({ style: pick.style || d.style, theme: pick.theme || d.theme }); setAsked(a => [...a, ...d.questions.map(q => q.topic).filter(Boolean)])
-      setShop(p => ({ ...p, name: p.name || d.shopName || '', hours: p.hours || d.hours, address: p.address || d.address, objective: p.objective || d.goal || 'Take orders on WhatsApp' }))
+      setShop(p => ({ ...p, name: p.name || d.shopName || '', hours: p.hours || d.hours, address: p.address || d.address, email: p.email || d.email, objective: p.objective || d.goal || 'Take orders on WhatsApp' }))
       if (!d.questions.length) go('edit')
       
     } catch (err) { setMsg(err.message) }
@@ -79,22 +79,16 @@ function Create({ session }) {
     const whatsapp = num(shop.whatsapp)
     if (shop.name.trim().length < 2 || !/^94\d{9}$/.test(whatsapp)) return setMsg('Add a shop name and a number like 077 123 4567.')
     if (!shop.objective.trim()) return setMsg('Tell us what this page should do for your shop.')
-    if (items.some(x => !x.en || x.price === null || x.price === '')) return setMsg('Fill in every item name and price.')
     setBusy(true)
     const slug = (shop.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'kade') + '-' + Math.random().toString(36).slice(2, 6)
     const modules = [...new Set(['menu', 'orders', ...(ai?.modules || []), shop.instagram && 'instagram', shop.hours && 'hours', shop.address && 'map'].filter(Boolean))]
     const row = { ...shop, name: shop.name.trim(), whatsapp, slug, modules, instagram: shop.instagram.replace(/^@|.*instagram\.com\//, '').replace(/\/.*/, ''), brief: { tagline: ai?.tagline, about: ai?.about, highlights: ai?.highlights, faq: ai?.faq, ...look } }
     const { data, error } = await db.from('shops').insert(row).select().single()
     if (error) { setBusy(false); return setMsg(error.message) }
-    const res = await db.from('items').insert(items.map(({ en, si, ta, price }) => ({ shop_id: data.id, en, si, ta, price })))
-    if (res.error) { await db.from('shops').delete().eq('id', data.id); setBusy(false); return setMsg(res.error.message) }
-    const url = `${location.origin}/s/${slug}`
-    setLive({ url, qr: await QRCode.toDataURL(url, { width: 480 }) }); setBusy(false)
+    location.href = `/s/${slug}/dashboard`
   }
 
-  if (live) return <main className="board"><h1>Your shop is open</h1><img src={live.qr} alt="QR code for your shop" width="240" />
-    <p><a href={live.url}>{live.url}</a></p><p>Print the code for your counter. Orders arrive on WhatsApp and in this shop’s own dashboard.</p><p><a href={`/s/${live.url.split('/s/')[1]}/dashboard`}>Open your shop dashboard</a></p></main>
-  const side = <Side db={db} session={session} google={google} drafts={drafts} current={id} onOpen={openDraft} onNew={fresh} />
+  const side = <Side db={db} session={session} google={google} drafts={drafts} current={id} onOpen={openDraft} onNew={fresh} onDelete={x => { const list = stored().filter(d => d.id !== x); localStorage.setItem(key, JSON.stringify(list)); setDrafts(list); if (x === id) fresh() }} />
   const page = body => <div className="app">{side}<div className="content">{body}</div></div>
   if (view === 'build') return page(<main className="build">
     <section><h2>{busy ? 'KadeLink is cooking with its agents for you' : ai?.questions.length ? 'Your agents need a little more' : 'Build paused'}</h2>
@@ -106,18 +100,18 @@ function Create({ session }) {
         <button onClick={() => read()}>Continue building</button></>}</section>
     <section className={`phone s-${look.style}`} aria-label="Live preview">
       <header className={`hero ${look.theme}`}><h1>{shop.name || 'Your kade'}</h1><p>{ai?.tagline?.en}</p></header>
-      {busy ? [0, 1, 2].map(i => <div className="ghost" key={i} />) : <ul>{items.map((x, i) => <li key={i} style={{ animationDelay: `${i * .12}s` }}><span>{x.en}</span><i /><b>Rs. {x.price ?? '–'}</b></li>)}</ul>}</section>
+      {busy || !items.length ? [0, 1, 2].map(i => <div className="ghost" key={i} />) : <ul>{items.map((x, i) => <li key={i} style={{ animationDelay: `${i * .12}s` }}><span>{x.en}</span><i /><b>Rs. {x.price ?? '–'}</b></li>)}</ul>}</section>
   </main>)
   return page(<main className="home">
     <div className="top"><img className="logo" src="/logo.png" alt="KadeLink" />
     <h1>Your kade, online by tonight.</h1>
-    <p>Describe your shop or photograph your price list. KadeLink’s agents build the rest.</p>
+    <p>Describe your shop or photograph a sketch of the site you want. KadeLink’s agents build the rest.</p>
     <div className="pad">
       <textarea rows="3" aria-label="Describe your shop" placeholder="Bakery in Jaffna. Fish bun 80, tea 50…" value={idea} onChange={e => { setIdea(e.target.value); sessionStorage.setItem('idea', e.target.value) }} />
       {[['style', STYLES], ['theme', THEMES]].map(([k, list]) => <select key={k} aria-label={k} value={pick[k]} onChange={e => setPick({ ...pick, [k]: e.target.value })}>
         <option value="">Auto {k}</option>{list.map(v => <option key={v} value={v}>{v} {k}</option>)}</select>)}<br />
       {session === undefined ? null : !session ? <button onClick={google}>Sign in with Google to build</button>
-        : <><label className="button">Photograph price list<input type="file" accept="image/*" onChange={read} disabled={busy} hidden /></label>
+        : <><label className="button">Photograph a sketch<input type="file" accept="image/*" onChange={read} disabled={busy} hidden /></label>
           <button onClick={() => read()} disabled={busy || !idea.trim()}>Build my shop</button></>}
     </div></div>
     <p role="status">{msg}</p>
@@ -130,10 +124,8 @@ function Create({ session }) {
       <h2>Look</h2>
       {[['style', STYLES], ['theme', THEMES]].map(([k, list]) => <div key={k}>{list.map(v => <button key={v} className="plain" aria-pressed={look[k] === v} onClick={() => setLook({ ...look, [k]: v })}>{v}</button>)}</div>)}
       {ai.about && <p>{ai.about}</p>}
-      {items.map((x, i) => <fieldset className="row" key={i}>
-        {['en', 'si', 'ta'].map(k => <input key={k} aria-label={k} lang={k} value={x[k] || ''} onChange={e => edit(i, k, e.target.value)} />)}
-        <input aria-label="price" type="number" min="0" placeholder="Rs." value={x.price ?? ''} onChange={e => edit(i, 'price', e.target.value)} />
-        <button className="plain" onClick={() => setItems(items.filter((_, n) => n !== i))}>Remove item</button></fieldset>)}
+      <Field label="Contact email (optional)" type="email" value={shop.email} onChange={e => set('email', e.target.value)} />
+      <p>Products come next: add them in your dashboard after publishing.</p>
       <button onClick={publish} disabled={busy}>Publish shop</button></div>}
   </main>)
 }
@@ -163,7 +155,9 @@ function Shop({ slug }) {
     {has('hours') && shop.hours && <p>Open: {shop.hours}</p>}
     {has('map') && shop.address && <p><a href={`https://www.google.com/maps/search/${encodeURIComponent(shop.address)}`}>{shop.address}</a></p>}
     {has('instagram') && /^[\w.]{1,30}$/.test(shop.instagram || '') && <p><a href={`https://instagram.com/${shop.instagram}`}>Follow @{shop.instagram} on Instagram</a></p>}
-    <ul>{shop.items.filter(x => x.available).map(x => <li key={x.id} className={cart[x.id] ? 'on' : ''}><span>{x[lang] || x.en}</span><i /><b>Rs. {x.price}</b>
+    {shop.email && <p><a href={`mailto:${shop.email}`}>{shop.email}</a></p>}
+    {!shop.items.length && <p>Products are coming soon.</p>}
+    <ul>{shop.items.filter(x => x.available).map(x => <li key={x.id} className={cart[x.id] ? 'on' : ''}><span>{x.image && <img className="thumb" src={x.image} alt="" />}{x[lang] || x.en}</span><i /><b>Rs. {x.price}</b>
       <span className="qty"><button className="step" aria-label="less" onClick={() => add(x.id, -1)}>−</button>{cart[x.id] || 0}<button className="step" aria-label="more" onClick={() => add(x.id, 1)}>+</button></span></li>)}</ul>
     {shop.brief?.about && <><h2>About us</h2><p>{shop.brief.about}</p><ul className="points">{shop.brief.highlights?.map(h => <li key={h}>{h}</li>)}</ul></>}
     {shop.brief?.faq?.map(f => <details key={f.q}><summary>{f.q}</summary><p>{f.a}</p></details>)}
@@ -184,6 +178,8 @@ function Mfa({ onDone }) {
     if (t) { setF({ id: t.id }); setStep('verify') } else setStep('offer')
   })() }, [])
   async function enroll() {
+    const all = (await db.auth.mfa.listFactors()).data?.all || []
+    for (const x of all.filter(x => x.status !== 'verified')) await db.auth.mfa.unenroll({ factorId: x.id })
     const { data, error } = await db.auth.mfa.enroll({ factorType: 'totp' })
     if (error) return setMsg(error.message); setF({ id: data.id, qr: data.totp.qr_code }); setStep('verify')
   }
@@ -193,7 +189,7 @@ function Mfa({ onDone }) {
   }
   if (step === 'check') return <main className="board">Checking…</main>
   if (step === 'offer') return <main className="board"><h1>Add a second step</h1><p>Protect your orders with a 6-digit code from an authenticator app.</p>
-    <button onClick={enroll}>Set up code</button> <button className="plain" onClick={onDone}>Not now</button><p>{msg}</p></main>
+    <button onClick={enroll}>Set up code</button><p>{msg}</p></main>
   return <main className="board"><h1>Enter your code</h1>{f.qr && <><p>Scan with Google Authenticator, then type the code.</p><img src={f.qr} alt="Authenticator QR code" width="200" /></>}
     <input inputMode="numeric" maxLength="6" value={code} onChange={e => setCode(e.target.value)} /><button onClick={verify}>Verify</button><p role="alert">{msg}</p></main>
 }

@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
 
+import QRCode from 'qrcode'
+import Products from './Products.jsx'
+import { download } from './export.js'
 const STATUS = ['new', 'confirmed', 'shipped', 'completed', 'cancelled']
 const ref = o => o.id.slice(0, 4).toUpperCase()
 
@@ -13,6 +16,11 @@ export default function Dashboard({ db, session, slug, Mfa }) {
     setOrders(o.data || [])
   }
   useEffect(() => { if (ok) { load(); const t = setInterval(load, 15000); return () => clearInterval(t) } }, [ok])
+  useEffect(() => { let t; const reset = () => { clearTimeout(t); t = setTimeout(() => db.auth.signOut().then(() => location.reload()), 30 * 60000) }
+    const ev = ['pointerdown', 'keydown']; ev.forEach(e => addEventListener(e, reset)); reset()
+    return () => { clearTimeout(t); ev.forEach(e => removeEventListener(e, reset)) } }, [])
+  const [qr, setQr] = useState('')
+  useEffect(() => { QRCode.toDataURL(`${location.origin}/s/${slug}`, { width: 480 }).then(setQr) }, [slug])
   if (!ok) return <Mfa onDone={() => setOk(true)} />
   if (shop === undefined) return <main className="board">Loading…</main>
   if (!shop) return <main className="board">This Google account does not own this shop.</main>
@@ -21,10 +29,6 @@ export default function Dashboard({ db, session, slug, Mfa }) {
   const patch = (t, id, v) => save(db.from(t).update(v).eq('id', id))
   const chips = (list, on, pick) => <div>{list.map(v => <button key={v} className="plain" aria-pressed={on === v} onClick={() => pick(v)}>{v}</button>)}</div>
   const found = orders.find(o => paste.toUpperCase().includes('#' + ref(o)))
-  const addItem = () => {
-    const en = prompt('Item name'), price = Number(prompt('Price in rupees'))
-    if (en && price >= 0) save(db.from('items').insert({ shop_id: shop.id, en, price }))
-  }
   async function upload(e) {
     const f = e.target.files[0]; if (!f) return
     if (f.size > 15e6) return setMsg('Use a video under 15 MB.')
@@ -35,7 +39,10 @@ export default function Dashboard({ db, session, slug, Mfa }) {
     patch('shops', shop.id, { video: db.storage.from('videos').getPublicUrl(path).data.publicUrl })
   }
   return <main className="board"><h1>{shop.name}</h1>
-    <p><a href={`/s/${slug}`}>Open shop page</a> <button className="plain" onClick={() => db.auth.signOut().then(() => location.reload())}>Sign out</button></p>
+    <p><a href={`/s/${slug}`}>Open shop page</a> <button className="plain" onClick={() => navigator.clipboard.writeText(`${location.origin}/s/${slug}`).then(() => setMsg('Link copied.'))}>Copy link</button> <button className="plain" onClick={() => download(shop)}>Download website files</button> <button className="plain" onClick={() => db.auth.signOut().then(() => location.reload())}>Sign out</button></p>
+    <p><small>Your shop link: {location.origin}/s/{slug}</small></p>
+    {qr && <p><a href={qr} download={`${slug}-qr.png`}><img src={qr} alt="QR code for your shop" width="160" /></a><small>Tap the code to download and print it.</small></p>}
+    {!shop.items.length && <p><b>Your website is live. Now open “products” and add what you sell.</b></p>}
     {chips(['orders', 'products', 'settings'], tab, setTab)}
     <p role="status">{msg}</p>
     {tab === 'orders' && <>
@@ -51,9 +58,9 @@ export default function Dashboard({ db, session, slug, Mfa }) {
       <input type="number" aria-label={`price of ${x.en}`} defaultValue={x.price} onBlur={e => +e.target.value !== +x.price && patch('items', x.id, { price: e.target.value })} />
       <button className="plain" onClick={() => patch('items', x.id, { available: !x.available })}>{x.available ? 'Mark sold out' : 'Back in stock'}</button>
       <button className="plain" onClick={() => confirm(`Delete ${x.en}?`) && save(db.from('items').delete().eq('id', x.id))}>Delete</button></fieldset>)}
-      <button onClick={addItem}>Add item</button></>}
+      <Products db={db} uid={session.user.id} shop={shop} save={save} setMsg={setMsg} /></>}
     {tab === 'settings' && <>
-      {['name', 'whatsapp', 'hours', 'address'].map(k => <label className="f" key={k}>{k}<input defaultValue={shop[k] || ''} onBlur={e => e.target.value !== (shop[k] || '') && patch('shops', shop.id, { [k]: e.target.value })} /></label>)}
+      {['name', 'whatsapp', 'email', 'hours', 'address'].map(k => <label className="f" key={k}>{k}<input defaultValue={shop[k] || ''} onBlur={e => e.target.value !== (shop[k] || '') && patch('shops', shop.id, { [k]: e.target.value })} /></label>)}
       <label className="button">Upload shop video<input type="file" accept="video/mp4,video/webm" onChange={upload} hidden /></label></>}
   </main>
 }
