@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import './shop.css'
+import AgentPage from './AgentPage.jsx'
 export const SECTIONS = ['menu', 'about', 'faq', 'contact']
 
 export function ShopView({ db, shop, design = shop.design || {}, preview }) {
@@ -34,6 +35,11 @@ export function ShopView({ db, shop, design = shop.design || {}, preview }) {
       {shop.email && <p><a href={`mailto:${shop.email}`}>{shop.email}</a></p>}</footer>
   }
   const list = [...new Set([...(design.order || []), ...SECTIONS])].filter(k => parts[k])
+  const cartBox = total > 0 && <aside className="cart">{['name', 'phone', 'note'].map(k => <input key={k} aria-label={k} placeholder={k === 'name' ? 'Your name' : `Your ${k} (optional)`} value={who[k]} onChange={e => setWho({ ...who, [k]: e.target.value })} />)}
+      <p role="alert">{err}</p><button className="cta" onClick={order}>Send order on WhatsApp, Rs. {total}</button></aside>
+  if (shop.page?.html) return <div lang={lang}>
+    <p className="langs">{[['en', 'EN'], ['si', 'සිං'], ['ta', 'த']].map(([k, l]) => <button key={k} className="plain" aria-pressed={lang === k} onClick={() => setLang(k)}>{l}</button>)}</p>
+    <AgentPage page={shop.page} lang={lang}>{parts.menu.props.children[2]}{cartBox}{parts.contact}</AgentPage></div>
   return <div className={`site k-${b.style || 'board'} c-${b.theme || 'sunset'}${preview ? ' preview' : ''}`} lang={lang}>
     <header className="top">
       {shop.video ? <video src={shop.video} autoPlay muted loop playsInline /> : design.hero && <img src={design.hero} alt="" />}
@@ -41,8 +47,7 @@ export function ShopView({ db, shop, design = shop.design || {}, preview }) {
       <div><h1>{t('tagline', b.tagline?.[lang] || shop.name)}</h1><a className="cta" href="#menu">{t('button', 'Order now')}</a></div>
     </header>
     {list.map(k => <div key={k}>{parts[k]}</div>)}
-    {total > 0 && <aside className="cart">{['name', 'phone', 'note'].map(k => <input key={k} aria-label={k} placeholder={k === 'name' ? 'Your name' : `Your ${k} (optional)`} value={who[k]} onChange={e => setWho({ ...who, [k]: e.target.value })} />)}
-      <p role="alert">{err}</p><button className="cta" onClick={order}>Send order on WhatsApp, Rs. {total}</button></aside>}
+    {cartBox}
   </div>
 }
 

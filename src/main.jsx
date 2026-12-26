@@ -4,7 +4,8 @@ import { createClient } from '@supabase/supabase-js'
 import QRCode from 'qrcode'
 import './style.css'
 import { Side, Landing, STYLES, THEMES } from './Shell.jsx'
-import Shop from './Site.jsx'
+import Shop, { ShopView } from './Site.jsx'
+import Survey from './Survey.jsx'
 import Dashboard from './Dashboard.jsx'
 
 const db = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_KEY)
@@ -20,10 +21,10 @@ const useSession = () => {
   return s
 }
 async function shrink(file) {
-  const img = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(img.width, img.height))
+  const img = await createImageBitmap(file), k = Math.min(1, 2000 / Math.max(img.width, img.height))
   const c = Object.assign(document.createElement('canvas'), { width: img.width * k, height: img.height * k })
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
-  return c.toDataURL('image/jpeg', 0.85).split(',')[1]
+  return c.toDataURL('image/jpeg', 0.9).split(',')[1]
 }
 const Field = ({ label, ...p }) => <label className="f">{label}<input {...p} /></label>
 
@@ -53,6 +54,7 @@ function Create({ session }) {
   const fresh = () => { sessionStorage.removeItem('idea'); location.href = '/' }
   async function read(e) {
     const file = e?.target.files[0]; if (e ? !file : !(idea.trim() || photo)) return
+    if (e) e.target.value = ''
     setBusy(true); setMsg(''); setLog([]); go('build')
     try {
       const image = file ? await shrink(file) : photo; setPhoto(image)
@@ -87,22 +89,23 @@ function Create({ session }) {
     const slug = (shop.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'kade') + '-' + Math.random().toString(36).slice(2, 6)
     const modules = [...new Set(['menu', 'orders', ...(ai?.modules || []), shop.instagram && 'instagram', shop.hours && 'hours', shop.address && 'map'].filter(Boolean))]
     const row = { ...shop, name: shop.name.trim(), whatsapp, slug, modules, instagram: shop.instagram.replace(/^@|.*instagram\.com\//, '').replace(/\/.*/, ''), brief: { tagline: ai?.tagline, about: ai?.about, highlights: ai?.highlights, faq: ai?.faq, ...look } }
+    if (ai?.page) row.page = ai.page
     const { data, error } = await db.from('shops').insert(row).select().single()
     if (error) { setBusy(false); return setMsg(error.message) }
     try { localStorage.setItem(key, JSON.stringify(stored().map(d => d.id === id ? { ...d, slug } : d))) } catch {}
+    const rows = items.filter(x => x.en && x.price != null).map(x => ({ shop_id: data.id, en: x.en, si: x.si, ta: x.ta, price: x.price }))
+    if (rows.length) { const r = await db.from('items').insert(rows); if (r.error) alert('Shop published, but products were not saved: ' + r.error.message) }
     location.href = `/s/${slug}/dashboard`
   }
 
   const side = <Side db={db} session={session} google={google} drafts={drafts} current={id} onOpen={openDraft} onNew={fresh} onDelete={x => { const list = stored().filter(d => d.id !== x); localStorage.setItem(key, JSON.stringify(list)); setDrafts(list); if (x === id) fresh() }} />
   const page = body => <div className="app">{side}<div className="content">{body}</div></div>
+  if (view === 'build' && !busy && !msg && ai?.questions.length) return page(<Survey key={id} questions={ai.questions} answers={answers} setAnswers={setAnswers} onDone={() => read()} />)
   if (view === 'build') return page(<main className="build">
     <section><h2>{busy ? 'KadeLink is cooking with its agents for you' : ai?.questions.length ? 'Your agents need a little more' : 'Build paused'}</h2>
       <ol aria-live="polite">{log.map((x, i) => <li key={i} className={busy && i === log.length - 1 ? 'now' : ''}>{x}</li>)}</ol>
       <p role="status">{msg}</p>
-      {!busy && msg && <button onClick={() => read()}>Try again</button>}
-      {!busy && !msg && ai?.questions.length > 0 && <>{ai.questions.map(({ q, options }) => <div key={q}><Field label={q} value={answers[q] || ''} onChange={e => setAnswers({ ...answers, [q]: e.target.value })} />
-        {options.map(o => <button key={o} className="plain" aria-pressed={answers[q] === o} onClick={() => setAnswers({ ...answers, [q]: o })}>{o}</button>)}</div>)}
-        <button onClick={() => read()}>Continue building</button></>}</section>
+      {!busy && msg && <button onClick={() => read()}>Try again</button>}</section>
     <section className={`phone s-${look.style}`} aria-label="Live preview">
       <header className={`hero ${look.theme}`}><h1>{shop.name || 'Your kade'}</h1><p>{ai?.tagline?.en}</p></header>
       {busy || !items.length ? [0, 1, 2].map(i => <div className="ghost" key={i} />) : <ul>{items.map((x, i) => <li key={i} style={{ animationDelay: `${i * .12}s` }}><span>{x.en}</span><i /><b>Rs. {x.price ?? '–'}</b></li>)}</ul>}</section>
@@ -131,7 +134,8 @@ function Create({ session }) {
       {[['style', STYLES], ['theme', THEMES]].map(([k, list]) => <div key={k}>{list.map(v => <button key={v} className="plain" aria-pressed={look[k] === v} onClick={() => setLook({ ...look, [k]: v })}>{v}</button>)}</div>)}
       {ai.about && <p>{ai.about}</p>}
       <Field label="Contact email (optional)" type="email" value={shop.email} onChange={e => set('email', e.target.value)} />
-      <p>Products come next: add them in your dashboard after publishing.</p>
+      {ai.page && <ShopView db={db} preview shop={{ ...shop, page: ai.page, items: items.map((x, i) => ({ ...x, id: i, available: true, price: x.price ?? 0 })) }} />}
+      <p>Check products and prices in your dashboard after publishing.</p>
       {done ? <p><b>Published.</b> <a href={`/s/${done.slug}`}>{location.host}/s/{done.slug}</a><br /><a href={`/s/${done.slug}/dashboard`}>Open dashboard</a></p>
         : <button onClick={publish} disabled={busy}>Publish shop</button>}</div>}
   </main>)
