@@ -22,7 +22,10 @@ export default function AgentPage({ page, lang, children }) {
     const box = document.createElement('div'); box.className = 'page'
     copy(new DOMParser().parseFromString(page.html, 'text/html').body, box)
     box.onclick = e => { const a = e.target.closest('a'); if (a) { e.preventDefault(); root.getElementById(a.getAttribute('href').slice(1))?.scrollIntoView({ behavior: 'smooth' }) } }
-    root.replaceChildren(box); setSlot(box.querySelector('[data-menu]'))
+    root.replaceChildren(box)
+    for (const f of page.fonts || []) if (!document.querySelector(`link[data-f="${f}"]`)) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `https://fonts.googleapis.com/css2?family=${f.replaceAll(' ', '+')}&display=swap` })), document.head.lastChild.dataset.f = f
+    const seen = new IntersectionObserver(l => l.forEach(x => x.isIntersecting && x.target.classList.add('on')))
+    box.querySelectorAll('.reveal').forEach(x => seen.observe(x)); setSlot(box.querySelector('[data-menu]'))
   }, [page])
   useEffect(() => { host.current.shadowRoot?.firstChild?.setAttribute('data-lang', lang) }, [lang, slot])
   return <><div className="agent" ref={host} />{slot && createPortal(children, slot)}</>

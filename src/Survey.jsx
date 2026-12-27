@@ -29,13 +29,14 @@ function Bucket({ level }) {
   }, [])
   return <canvas ref={ref} width="300" height="300" role="img" aria-label={`Survey ${Math.round(level * 100)}% done`} />
 }
-export default function Survey({ questions, answers, setAnswers, onDone }) {
-  const [n, setN] = useState(0), q = questions[n]
-  const next = () => setN(n + 1)
-  return <main className="survey"><Bucket level={n / questions.length} /><b>{Math.round(n / questions.length * 100)}%</b>
-    {q ? <div key={n}><h2>{q.q}</h2>
-      {q.options.map(o => <button key={o} className="plain" onClick={() => { setAnswers({ ...answers, [q.q]: o }); next() }}>{o}</button>)}
-      <input aria-label={q.q} placeholder="Or type your answer" value={answers[q.q] || ''} onChange={e => setAnswers({ ...answers, [q.q]: e.target.value })} onKeyDown={e => e.key === 'Enter' && next()} />
-      <p>{n > 0 && <button className="plain" onClick={() => setN(n - 1)}>Back</button>} <button onClick={next}>{answers[q.q] ? 'Next' : 'Skip'}</button></p></div>
-    : <div><h2>Bucket full. Survey done!</h2><button onClick={onDone}>Build my website</button> <button className="plain" onClick={() => setN(n - 1)}>Back</button></div>}</main>
+export default function Survey({ steps, onDone }) {
+  const [n, setN] = useState(0), [err, setErr] = useState(''), q = steps[n]
+  const go = i => { setErr(''); setN(i) }
+  const next = () => q.check && !q.check(q.value) ? setErr(q.error) : go(n + 1)
+  return <main className="survey"><Bucket level={n / steps.length} /><b>{Math.round(n / steps.length * 100)}%</b>
+    {q ? <div key={n} data-enter><h2>{q.q}</h2>
+      {q.options?.map(([v, l]) => <button key={v} className="plain" aria-pressed={q.value === v} onClick={() => { q.set(v); go(n + 1) }}>{l}</button>)}
+      <input autoFocus aria-label={q.q} placeholder={q.options?.length ? 'Or type, then press Enter' : 'Type, then press Enter'} value={q.value} onChange={e => q.set(e.target.value)} />
+      <p role="alert">{err}</p>{n > 0 && <button className="plain" onClick={() => go(n - 1)}>Back</button>} <button data-go onClick={next}>Next</button></div>
+    : <div><h2>Bucket full!</h2><button autoFocus onClick={onDone}>Build and publish my website</button> <button className="plain" onClick={() => go(n - 1)}>Back</button></div>}</main>
 }

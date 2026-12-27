@@ -18,13 +18,20 @@ const EYES = `Look carefully at this photo from a small Sri Lankan business (men
 const BUILDER = `You are the web designer and developer. Design a complete, original one-page website for this shop: your own layout, sections, typography and colours, suited to this business. Return JSON {"tagline":{"en":"","si":"","ta":""},"html":"","css":""}.
 html: body content only. No script, img, form, style tags or style attributes. Put exactly one empty <div data-menu></div> where products and ordering go. Write visible text three times, in elements with class l-en, l-si, l-ta. Links only to #ids.
 The app fills data-menu with: .cards > article > .pic, h3, .buy (b price, button); .cart with input and button.cta. Style all of these.
-css: mobile first (360px), system fonts, no url() or @import, use .page as the root selector instead of body. Use gradients, shapes and animation for visuals. Under 9000 characters. Never invent prices, years, awards or claims.`
+Follow STYLE REFERENCE for motion, arrangement, buttons, type scale, font character and humour. It is a reference only: never copy its names, text, prices, offers or facts. Use only SHOP data.
+Add class "reveal" to blocks that should animate in (the app toggles class "on" when seen; write that transition). Add hover effects, a sticky nav, large clamp() headings.
+Also return "fonts": up to 2 Google Font family names. css: mobile first (360px), also good on desktop, no url() or @import, use .page as the root selector instead of body. Use gradients, shapes and animation for visuals. Under 11000 characters. Never invent prices, years, awards or claims.`
+// Style notes distilled from reference sites: design language only, never their content
+const REFS = {
+  cosy: 'Calm editorial (place-finder site). Huge two-line headline in short friendly sentences with a little wit, airy off-white, serif display + clean sans, numbered section flow: header, split hero, feature cards, how-it-works, FAQ accordion, big closing call to action, footer. Small pill buttons with arrows.',
+  bold: 'Energetic fast food site. Poppins, coral #ff6b6b + mint #a5d6bc, 11-18px rounded cards. Hero 3-4rem with a pill CTA pair, category tiles, about split, menu grid, special offer band, opening hours panel, reservation-style closing block. Fade-up, zoom-in, slide-in reveals; cards lift on hover.',
+  classic: 'Elegant cafe site. Full-height dark hero with centred serif title, centred section headings with small script kicker, alternating image/text halves, two-column menu with dotted leaders, events cards, warm gold accent, thin outlined uppercase buttons. Fade and slide-from-sides reveals.' }
 const json = (d, status = 200) => Response.json(d, { status })
 const s = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '')
 const MODULES = ['menu', 'orders', 'instagram', 'hours', 'map']
 
 async function post(url, headers, body) {
-  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(60000) })
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(url.includes('google') ? 150000 : 60000) })
   if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`)
   return r.json()
 }
@@ -47,9 +54,9 @@ export async function onRequestPost({ request, env, waitUntil }) {
   if (!user.ok) return json({ error: 'Sign in first.' }, 401)
   const quota = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/take_scan`, { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: '{}' })
   if (!quota.ok || (await quota.json()) !== true) return json({ error: 'Daily photo limit reached. Try tomorrow.' }, 429)
-  const { image, text, asked, look } = await request.json().catch(() => ({}))
+  const { image, text, asked, build } = await request.json().catch(() => ({}))
   const hasImg = typeof image === 'string' && image.length <= 4_000_000 && /^[A-Za-z0-9+/=]+$/.test(image)
-  if (!hasImg && !s(text, 1500)) return json({ error: 'Photo is missing or too large.' }, 400)
+  if (!build && !hasImg && !s(text, 1500)) return json({ error: 'Photo is missing or too large.' }, 400)
   const parts = [{ text: PROMPT }]
   if (hasImg) parts.push({ inline_data: { mime_type: 'image/jpeg', data: image } })
   if (s(text, 6000)) parts.push({ text: 'Owner said: ' + s(text, 6000) })
@@ -70,15 +77,25 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const models = [gemini(env.GEMINI_MODEL || 'gemini-3.8-flash'), gemini('gemini-3.5-flash-lite'), ...(env.GROQ_API_KEY ? [groq(env.GROQ_MODEL || 'qwen/qwen3.8-27b')] : [])]
   const { readable, writable } = new TransformStream(), out = writable.getWriter()
   const send = o => out.write(new TextEncoder().encode(JSON.stringify(o) + '\n')).catch(() => {})
-  const ask = async (who, prompt, said, img) => {
+  let why = ''
+  const ask = async (who, prompt, said, img, use = models) => {
     for (let round = 0; round < 2; round++) {
-      for (const { model, run } of models) {
-        try { return JSON.parse(await run(prompt, said, img)) } catch (e) { console.log(model, e.message); send({ step: `${who}: busy, switching to a backup` }) }
+      for (const { model, run } of use) {
+        try { return JSON.parse(await run(prompt, said, img)) } catch (e) { why = `${model}: ${e.message.slice(0, 140)}`; console.log(model, e.message); send({ step: `${who}: busy, switching to a backup` }) }
       }
       if (!round) await new Promise(ok => setTimeout(ok, 2000))
     }
   }
   const work = (async () => {
+    if (build) {
+      send({ step: 'Design agent: designing and coding your website (can take 2 minutes)' })
+      const ref = REFS[build.ref] || Object.values(REFS)[Math.floor(Math.random() * 3)]
+      // design is Gemini only: the backup model is kept for reading, not for building
+      const w = await ask('Design agent', FACTS + '\n' + BUILDER + '\nSTYLE REFERENCE: ' + ref, 'SHOP: ' + JSON.stringify(build).slice(0, 8000), false, models.slice(0, 2))
+      if (typeof w?.html !== 'string' || !w.html.includes('data-menu')) send({ error: `The design agent failed. ${why}` })
+      else send({ step: 'Design agent: your website is ready', result: { tagline: clean({ tagline: w.tagline }).tagline, page: { html: w.html.slice(0, 18000), css: s(w.css, 16000), fonts: (Array.isArray(w.fonts) ? w.fonts : []).filter(f => /^[A-Za-z ]{2,30}$/.test(f)).slice(0, 2) } } })
+      return out.close()
+    }
     send({ step: `Menu agent: reading your ${hasImg ? 'price list' : 'description'}` })
     let seen = ''
     if (hasImg) {
@@ -92,14 +109,8 @@ export async function onRequestPost({ request, env, waitUntil }) {
     const result = clean(first)
     result.questions = done.length ? [] : result.questions.filter(q => !['goods', 'prices'].includes(q.topic) || !result.items.length)
     send({ step: `Menu agent: found ${result.items.length} items and named them in 3 languages` })
-    if (result.questions.length) send({ step: `Question agent: ${result.questions.length} things only you know`, result })
-    else {
-      send({ step: 'Design agent: designing and coding your website' })
-      const w = await ask('Design agent', FACTS + '\n' + BUILDER, JSON.stringify({ shop: result.shopName, items: result.items.map(i => [i.en, i.price]), owner: s(text, 3000), photo: seen, ownerChose: look }), false)
-      const ok = typeof w?.html === 'string' && w.html.includes('data-menu')
-      if (ok) Object.assign(result, { tagline: clean({ tagline: w.tagline }).tagline, page: { html: w.html.slice(0, 16000), css: s(w.css, 12000) } })
-      send({ step: ok ? 'Design agent: your website is ready' : 'Design agent: failed, using a simple page', result })
-    }
+    result.seen = seen
+    send({ step: `Question agent: ${result.questions.length} things only you know`, result })
     return out.close()
   })()
   waitUntil?.(work)

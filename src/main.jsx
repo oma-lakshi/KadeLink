@@ -28,6 +28,12 @@ async function shrink(file) {
 }
 const Field = ({ label, ...p }) => <label className="f">{label}<input {...p} /></label>
 
+addEventListener('keydown', e => {
+  const el = e.composedPath()[0]
+  if (e.key !== 'Enter' || e.isComposing || el.tagName !== 'INPUT') return
+  e.preventDefault(); const go = el.closest('[data-enter]')?.querySelector('[data-go]'); go ? go.click() : el.blur()
+})
+
 function Create({ session }) {
   const [items, setItems] = useState([]), [ai, setAi] = useState(null), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false)
   const [shop, setShop] = useState({ name: '', whatsapp: '', instagram: '', objective: '', hours: '', address: '', email: '' })
@@ -50,94 +56,81 @@ function Create({ session }) {
     const list = [{ id, title: shop.name || idea.slice(0, 40) || 'Untitled shop', idea, shop, items, ai, answers, look, asked, pick, slug: pub }, ...stored().filter(d => d.id !== id)].slice(0, 20)
     setDrafts(list); try { localStorage.setItem(key, JSON.stringify(list)) } catch {}
   }, [ai, shop, items, answers, look])
-  const openDraft = d => { if (busy) return; setId(d.id); setPub(d.slug || ''); setIdea(d.idea); setShop(d.shop); setItems(d.items); setAi(d.ai); setAnswers(d.answers); setLook(d.look); setAsked(d.asked); setPick(d.pick); setPhoto(''); setLog([]); setMsg(''); go(d.ai.questions.length ? 'build' : 'edit') }
+  const openDraft = d => { if (busy) return; setId(d.id); setPub(d.slug || ''); setIdea(d.idea); setShop(d.shop); setItems(d.items); setAi(d.ai); setAnswers(d.answers); setLook(d.look); setAsked(d.asked); setPick(d.pick); setPhoto(''); setLog([]); setMsg(''); if (d.slug) location.href = `/s/${d.slug}/dashboard`; else go('build') }
   const fresh = () => { sessionStorage.removeItem('idea'); location.href = '/' }
-  async function read(e) {
-    const file = e?.target.files[0]; if (e ? !file : !(idea.trim() || photo)) return
-    if (e) e.target.value = ''
-    setBusy(true); setMsg(''); setLog([]); go('build')
+  async function call(body) {
+    const r = await fetch('/api/read', { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify(body) })
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Server error ${r.status}`)
+    const reader = r.body.pipeThrough(new TextDecoderStream()).getReader()
+    let buf = '', d
+    for (;;) {
+      const { value, done } = await reader.read(); if (done) break
+      const lines = (buf + value).split('\n'); buf = lines.pop()
+      for (const line of lines) { const e = JSON.parse(line); if (e.error) throw new Error(e.error); setLog(l => [...l, e.step]); if (e.result) d = e.result }
+    }
+    if (!d) throw new Error('Connection dropped. Press Try again.')
+    return d
+  }
+  async function attach(file) { try { setPhoto(await shrink(file)); setMsg('') } catch { setMsg('Could not open that image.') } }
+  async function read() {
+    if (busy || !session || !(idea.trim() || photo)) return
+    setBusy(true); setMsg(''); setLog([]); setAi(null); go('build')
     try {
-      const image = file ? await shrink(file) : photo; setPhoto(image)
-      const text = [idea, Object.entries(answers).map(([q, a]) => `${q} ${a}`).join('\n'), items.length ? 'Items so far: ' + JSON.stringify(items) : ''].join('\n').trim()
-      const r = await fetch('/api/read', { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ image: image || undefined, text, asked, look: pick }) })
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Server error ${r.status}`)
-      const reader = r.body.pipeThrough(new TextDecoderStream()).getReader()
-      let buf = '', d
-      for (;;) {
-        const { value, done } = await reader.read(); if (done) break
-        const lines = (buf + value).split('\n'); buf = lines.pop()
-        for (const line of lines) {
-          const e = JSON.parse(line); if (e.error) throw new Error(e.error)
-          setLog(l => [...l, e.step]); if (e.result) d = e.result
-        }
-      }
-      if (!d) throw new Error('Connection dropped. Press Try again.')
-      setItems(d.items); setAi(d); setLook({ style: pick.style || d.style, theme: pick.theme || d.theme }); setAsked(a => [...a, ...d.questions.map(q => q.topic).filter(Boolean)])
-      setShop(p => ({ ...p, name: p.name || d.shopName || '', hours: p.hours || d.hours, address: p.address || d.address, email: p.email || d.email, objective: p.objective || d.goal || 'Take orders on WhatsApp' }))
-      if (!d.questions.length) go('edit')
-      
+      const d = await call({ image: photo || undefined, text: idea })
+      setItems(d.items); setAi(d); setAnswers({})
+      setShop(p => ({ ...p, name: p.name || d.shopName || '', hours: p.hours || d.hours, address: p.address || d.address, email: p.email || d.email, objective: d.goal || 'Take orders on WhatsApp' }))
     } catch (err) { setMsg(err.message) }
     setBusy(false)
   }
-  const edit = (i, k, v) => setItems(items.map((x, n) => n === i ? { ...x, [k]: v } : x))
-
-  async function publish() {
-    const whatsapp = num(shop.whatsapp)
-    if (shop.name.trim().length < 2 || !/^94\d{9}$/.test(whatsapp)) return setMsg('Add a shop name and a number like 077 123 4567.')
-    if (!shop.objective.trim()) return setMsg('Tell us what this page should do for your shop.')
-    setBusy(true)
-    const slug = (shop.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'kade') + '-' + Math.random().toString(36).slice(2, 6)
-    const modules = [...new Set(['menu', 'orders', ...(ai?.modules || []), shop.instagram && 'instagram', shop.hours && 'hours', shop.address && 'map'].filter(Boolean))]
-    const row = { ...shop, name: shop.name.trim(), whatsapp, slug, modules, instagram: shop.instagram.replace(/^@|.*instagram\.com\//, '').replace(/\/.*/, ''), brief: { tagline: ai?.tagline, about: ai?.about, highlights: ai?.highlights, faq: ai?.faq, ...look } }
-    if (ai?.page) row.page = ai.page
-    const { data, error } = await db.from('shops').insert(row).select().single()
-    if (error) { setBusy(false); return setMsg(error.message) }
-    try { localStorage.setItem(key, JSON.stringify(stored().map(d => d.id === id ? { ...d, slug } : d))) } catch {}
-    const rows = items.filter(x => x.en && x.price != null).map(x => ({ shop_id: data.id, en: x.en, si: x.si, ta: x.ta, price: x.price }))
-    if (rows.length) { const r = await db.from('items').insert(rows); if (r.error) alert('Shop published, but products were not saved: ' + r.error.message) }
-    location.href = `/s/${slug}/dashboard`
+  async function finish() {
+    if (busy) return
+    setBusy(true); setMsg(''); setLog([])
+    try {
+      const d = await call({ build: { name: shop.name, hours: shop.hours, address: shop.address, goal: shop.objective, idea, answers, ref: look.ref, photo: ai.seen, items: items.map(i => [i.en, i.price]) } })
+      const slug = (shop.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'kade') + '-' + Math.random().toString(36).slice(2, 6)
+      const row = { ...shop, name: shop.name.trim(), whatsapp: num(shop.whatsapp), slug, modules: ['menu', 'orders'], instagram: shop.instagram.replace(/^@|.*instagram\.com\//, '').replace(/\/.*/, '') || null, brief: { tagline: d.tagline }, page: d.page }
+      const { data, error } = await db.from('shops').insert(row).select().single()
+      if (error) throw new Error(error.message)
+      const rows = items.filter(x => x.en && x.price != null).map(x => ({ shop_id: data.id, en: x.en, si: x.si, ta: x.ta, price: x.price }))
+      if (rows.length) { const r = await db.from('items').insert(rows); if (r.error) alert('Published, but products were not saved: ' + r.error.message) }
+      try { localStorage.setItem(key, JSON.stringify(stored().map(x => x.id === id ? { ...x, slug } : x))) } catch {}
+      location.href = `/s/${slug}/dashboard`
+    } catch (err) { setMsg(err.message); setBusy(false) }
   }
-
+  const field = (k, q, extra) => ({ q, value: shop[k], set: v => set(k, v), ...extra })
+  const steps = ai && [
+    field('name', 'What is your shop called?', { check: v => v.trim().length > 1, error: 'Type your shop name.' }),
+    ...ai.questions.filter(q => !['name', 'hours', 'address', 'email', 'look'].includes(q.topic)).map(q => ({ q: q.q, value: answers[q.q] || '', set: v => setAnswers(a => ({ ...a, [q.q]: v })), options: q.options.map(o => [o, o]) })),
+    field('whatsapp', 'WhatsApp number for orders?', { check: v => /^94\d{9}$/.test(num(v)), error: 'Use a number like 077 123 4567.' }),
+    field('hours', 'Opening hours? (optional)'),
+    field('address', 'Where is the shop? (optional)'),
+    field('instagram', 'Instagram name? (optional)'),
+    field('email', 'Contact email? (optional)', { check: v => !v || /^[^@ ]+@[^@ ]+\.[^@ ]+$/.test(v), error: 'Check the email, or clear it.' }),
+    { q: 'What feel do you want?', value: look.ref || '', set: v => setLook({ ref: v }), options: [['cosy', 'Calm and friendly'], ['bold', 'Bold and energetic'], ['classic', 'Elegant cafe'], ['', 'Surprise me']] }
+  ]
   const side = <Side db={db} session={session} google={google} drafts={drafts} current={id} onOpen={openDraft} onNew={fresh} onDelete={x => { const list = stored().filter(d => d.id !== x); localStorage.setItem(key, JSON.stringify(list)); setDrafts(list); if (x === id) fresh() }} />
   const page = body => <div className="app">{side}<div className="content">{body}</div></div>
-  if (view === 'build' && !busy && !msg && ai?.questions.length) return page(<Survey key={id} questions={ai.questions} answers={answers} setAnswers={setAnswers} onDone={() => read()} />)
-  if (view === 'build') return page(<main className="build">
-    <section><h2>{busy ? 'KadeLink is cooking with its agents for you' : ai?.questions.length ? 'Your agents need a little more' : 'Build paused'}</h2>
-      <ol aria-live="polite">{log.map((x, i) => <li key={i} className={busy && i === log.length - 1 ? 'now' : ''}>{x}</li>)}</ol>
-      <p role="status">{msg}</p>
-      {!busy && msg && <button onClick={() => read()}>Try again</button>}</section>
-    <section className={`phone s-${look.style}`} aria-label="Live preview">
-      <header className={`hero ${look.theme}`}><h1>{shop.name || 'Your kade'}</h1><p>{ai?.tagline?.en}</p></header>
-      {busy || !items.length ? [0, 1, 2].map(i => <div className="ghost" key={i} />) : <ul>{items.map((x, i) => <li key={i} style={{ animationDelay: `${i * .12}s` }}><span>{x.en}</span><i /><b>Rs. {x.price ?? '–'}</b></li>)}</ul>}</section>
-  </main>)
+  if (view === 'build' && !busy && !msg && ai) return page(<Survey key={id} steps={steps} onDone={finish} />)
+  if (view === 'build') return page(<main className="survey">
+    <h2>{busy ? 'KadeLink agents are working' : 'Build paused'}</h2>
+    <ol aria-live="polite">{log.map((x, i) => <li key={i}>{x}</li>)}</ol><p role="status">{msg}</p>
+    {!busy && msg && <button autoFocus onClick={ai ? finish : read}>Try again</button>} {!busy && <button className="plain" onClick={() => go('edit')}>Back</button>}</main>)
   return page(<main className="home">
     <div className="top"><img className="logo" src="/logo.png" alt="KadeLink" />
     <h1>Your kade, online by tonight.</h1>
-    <p>Describe your shop or photograph a sketch of the site you want. KadeLink’s agents build the rest.</p>
+    <p>Describe your shop, or paste or upload a photo of your menu. KadeLink’s agents build the rest.</p>
     <div className="pad">
-      <textarea rows="3" aria-label="Describe your shop" placeholder="Bakery in Jaffna. Fish bun 80, tea 50…" value={idea} onChange={e => { setIdea(e.target.value); sessionStorage.setItem('idea', e.target.value) }} />
-      {[['style', STYLES], ['theme', THEMES]].map(([k, list]) => <select key={k} aria-label={k} value={pick[k]} onChange={e => setPick({ ...pick, [k]: e.target.value })}>
-        <option value="">Auto {k}</option>{list.map(v => <option key={v} value={v}>{v} {k}</option>)}</select>)}<br />
+      <textarea rows="3" aria-label="Describe your shop" placeholder="Type here, or paste a photo (Ctrl+V). Enter to build." value={idea} onChange={e => { setIdea(e.target.value); sessionStorage.setItem('idea', e.target.value) }}
+        onPaste={e => { const f = [...e.clipboardData.files].find(x => x.type.startsWith('image/')); if (f) { e.preventDefault(); attach(f) } }}
+        onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); read() } }} />
+      {photo && <p><img src={`data:image/jpeg;base64,${photo}`} alt="Attached" width="140" /> <button className="plain" onClick={() => setPhoto('')}>Remove</button></p>}
       {session === undefined ? null : !session ? <button onClick={google}>Sign in with Google to build</button>
-        : <><label className="button">Photograph a sketch<input type="file" accept="image/*" onChange={read} disabled={busy} hidden /></label>
-          <button onClick={() => read()} disabled={busy || !idea.trim()}>Build my shop</button></>}
+        : <><label className="button">Add a photo<input type="file" accept="image/*" hidden onChange={e => { const f = e.target.files[0]; e.target.value = ''; if (f) attach(f) }} /></label>{' '}
+          <button onClick={read} disabled={busy || !(idea.trim() || photo)}>Build my shop</button></>}
     </div></div>
     <p role="status">{msg}</p>
     {mine.length > 0 && <section><h2>Your shops</h2>{mine.map(s => <p key={s.slug}><b>{s.name}</b><br /><a href={`/s/${s.slug}`}>{location.host}/s/{s.slug}</a><br /><a href={`/s/${s.slug}/dashboard`}>Dashboard</a></p>)}</section>}
-    {!ai ? <Landing onExample={t => { setIdea(t); scrollTo({ top: 0, behavior: 'smooth' }) }} /> : <div className="editor">
-      <Field label="Shop name" value={shop.name} onChange={e => set('name', e.target.value)} />
-      <Field label="WhatsApp number for orders" inputMode="tel" value={shop.whatsapp} onChange={e => set('whatsapp', e.target.value)} />
-      <Field label="Instagram (optional)" placeholder="@yourshop" value={shop.instagram} onChange={e => set('instagram', e.target.value)} />
-      <Field label="Opening hours (optional)" value={shop.hours} onChange={e => set('hours', e.target.value)} />
-      <Field label="Address (optional)" value={shop.address} onChange={e => set('address', e.target.value)} />
-      <h2>Look</h2>
-      {[['style', STYLES], ['theme', THEMES]].map(([k, list]) => <div key={k}>{list.map(v => <button key={v} className="plain" aria-pressed={look[k] === v} onClick={() => setLook({ ...look, [k]: v })}>{v}</button>)}</div>)}
-      {ai.about && <p>{ai.about}</p>}
-      <Field label="Contact email (optional)" type="email" value={shop.email} onChange={e => set('email', e.target.value)} />
-      {ai.page && <ShopView db={db} preview shop={{ ...shop, page: ai.page, items: items.map((x, i) => ({ ...x, id: i, available: true, price: x.price ?? 0 })) }} />}
-      <p>Check products and prices in your dashboard after publishing.</p>
-      {done ? <p><b>Published.</b> <a href={`/s/${done.slug}`}>{location.host}/s/{done.slug}</a><br /><a href={`/s/${done.slug}/dashboard`}>Open dashboard</a></p>
-        : <button onClick={publish} disabled={busy}>Publish shop</button>}</div>}
+    <Landing onExample={t => { setIdea(t); scrollTo({ top: 0, behavior: 'smooth' }) }} />
   </main>)
 }
 
@@ -163,7 +156,7 @@ function Mfa({ onDone }) {
   if (step === 'offer') return <main className="board"><h1>Add a second step</h1><p>Protect your orders with a 6-digit code from an authenticator app.</p>
     <button onClick={enroll}>Set up code</button><p>{msg}</p></main>
   return <main className="board"><h1>Enter your code</h1>{f.qr && <><p>Scan with Google Authenticator, then type the code.</p><img src={f.qr} alt="Authenticator QR code" width="200" /></>}
-    <input inputMode="numeric" maxLength="6" value={code} onChange={e => setCode(e.target.value)} /><button onClick={verify}>Verify</button><p role="alert">{msg}</p></main>
+    <div data-enter><input autoFocus inputMode="numeric" maxLength="6" value={code} onChange={e => setCode(e.target.value)} /><button data-go onClick={verify}>Verify</button></div><p role="alert">{msg}</p></main>
 }
 
 function App() {

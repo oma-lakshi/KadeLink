@@ -10,7 +10,10 @@ const ref = o => o.id.slice(0, 4).toUpperCase()
 
 export default function Dashboard({ db, session, slug, Mfa }) {
   const [ok, setOk] = useState(false), [shop, setShop] = useState(), [orders, setOrders] = useState([])
-  const [tab, setTab] = useState('orders'), [filter, setFilter] = useState('all'), [msg, setMsg] = useState(''), [paste, setPaste] = useState('')
+  const read = () => location.pathname.split('/dashboard/')[1] || ''
+  const [tab, setPage] = useState(read), setTab = v => { history.pushState({}, '', `/s/${slug}/dashboard${v && '/' + v}`); setPage(v); setMsg(''); scrollTo(0, 0) }
+  useEffect(() => { const back = () => setPage(read()); addEventListener('popstate', back); return () => removeEventListener('popstate', back) }, [])
+  const [filter, setFilter] = useState('all'), [msg, setMsg] = useState(''), [paste, setPaste] = useState('')
   const load = async () => {
     const { data } = await db.from('shops').select('*, items(*)').eq('slug', slug).eq('owner', session.user.id).maybeSingle()
     setShop(data); if (!data) return
@@ -40,13 +43,14 @@ export default function Dashboard({ db, session, slug, Mfa }) {
     if (error) return setMsg(error.message)
     patch('shops', shop.id, { video: db.storage.from('videos').getPublicUrl(path).data.publicUrl })
   }
-  return <main className="board"><h1>{shop.name}</h1>
-    <p><a href={`/s/${slug}`}>Open shop page</a> <button className="plain" onClick={() => navigator.clipboard.writeText(`${location.origin}/s/${slug}`).then(() => setMsg('Link copied.'))}>Copy link</button> <button className="plain" onClick={() => download(shop)}>Download website files</button> <button className="plain" onClick={() => db.auth.signOut().then(() => location.reload())}>Sign out</button></p>
-    <p><small>Your shop link: {location.origin}/s/{slug}</small></p>
-    {qr && <p><a href={qr} download={`${slug}-qr.png`}><img src={qr} alt="QR code for your shop" width="160" /></a><small>Tap the code to download and print it.</small></p>}
-    {!shop.items.length && <p><b>Your website is live. Now open “products” and add what you sell.</b></p>}
-    {chips(['orders', 'products', 'design', 'settings'], tab, setTab)}
+  const PAGES = [['orders', '🧾', 'Orders', `${orders.filter(o => o.status === 'new').length} new`], ['products', '➕', 'Add products', `${shop.items.length} on your shop`], ['design', '🎨', 'Design', 'Photos and text'], ['settings', '⚙️', 'Settings', 'Name, WhatsApp, hours'], ['share', '📣', 'Share', 'Link and QR code']]
+  return <main className={`dash d-${tab || 'home'}`}>
+    <header>{tab ? <button onClick={() => setTab('')}>← Dashboard</button> : <small>Your shop</small>}<h1>{PAGES.find(p => p[0] === tab)?.[2] || shop.name}</h1><a href={`/s/${slug}`}>Open shop page ↗</a></header>
     <p role="status">{msg}</p>
+    {!tab && <><nav>{PAGES.map(([k, icon, name, note]) => <button key={k} className={`d-${k}`} onClick={() => setTab(k)}><span>{icon}</span><b>{name}</b><small>{note}</small></button>)}</nav>
+      <button className="plain" onClick={() => db.auth.signOut().then(() => location.reload())}>Sign out</button></>}
+    {tab === 'share' && <><p>{location.origin}/s/{slug}</p><button onClick={() => navigator.clipboard.writeText(`${location.origin}/s/${slug}`).then(() => setMsg('Link copied.'))}>Copy link</button> <button className="plain" onClick={() => download(shop)}>Download website files</button>
+      {qr && <p><a href={qr} download={`${slug}-qr.png`}><img src={qr} alt="QR code for your shop" width="200" /></a><br /><small>Tap the code to download and print it.</small></p>}</>}
     {tab === 'orders' && <>
       <textarea rows="3" aria-label="Check a WhatsApp order" placeholder="Paste a WhatsApp order to check it" value={paste} onChange={e => setPaste(e.target.value)} />
       {paste && <p><b>{!found ? 'Not found. Do not trust this message.' : paste.includes(`Total Rs. ${+found.total}`) ? 'Order number and total match.' : `Total does not match. Saved total: Rs. ${found.total}.`}</b></p>}
@@ -56,13 +60,12 @@ export default function Dashboard({ db, session, slug, Mfa }) {
           {o.phone && <><br /><a href={`https://wa.me/${o.phone.replace(/\D/g, '').replace(/^0/, '94')}`}>{o.phone}</a></>}</p>
         {chips(STATUS, o.status, status => patch('orders', o.id, { status }))}</fieldset>)}
       {!orders.length && <p>No orders yet.</p>}</>}
-    {tab === 'products' && <>{shop.items.map(x => <fieldset key={x.id}>{x.en}
+    {tab === 'products' && <><h2>Add a new product</h2><Products db={db} uid={session.user.id} shop={shop} save={save} setMsg={setMsg} /><h2>Your products</h2>{shop.items.map(x => <fieldset key={x.id}>{x.en}
       <input type="number" aria-label={`price of ${x.en}`} defaultValue={x.price} onBlur={e => +e.target.value !== +x.price && patch('items', x.id, { price: e.target.value })} />
       <button className="plain" onClick={() => patch('items', x.id, { available: !x.available })}>{x.available ? 'Mark sold out' : 'Back in stock'}</button>
       <button className="plain" onClick={() => confirm(`Delete ${x.en}?`) && save(db.from('items').delete().eq('id', x.id))}>Delete</button>
       <label className="plain">{x.image ? 'Change photo' : 'Add photo'}<input type="file" accept="image/*" hidden onChange={async e => { const f = e.target.files[0]; if (!f) return; try { patch('items', x.id, { image: await uploadPhoto(db, session.user.id, f) }) } catch { setMsg('Could not upload that photo.') } }} /></label>
-      {x.image && <img src={x.image} alt="" width="90" />}</fieldset>)}
-      <Products db={db} uid={session.user.id} shop={shop} save={save} setMsg={setMsg} /></>}
+      {x.image && <img src={x.image} alt="" width="90" />}</fieldset>)}</>}
     {tab === 'design' && <Editor db={db} uid={session.user.id} shop={shop} save={save} setMsg={setMsg} />}
     {tab === 'settings' && <>
       {['name', 'whatsapp', 'email', 'hours', 'address'].map(k => <label className="f" key={k}>{k}<input defaultValue={shop[k] || ''} onBlur={e => e.target.value !== (shop[k] || '') && patch('shops', shop.id, { [k]: e.target.value })} /></label>)}

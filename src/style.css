@@ -98,3 +98,12 @@ main.board.s-night{max-width:none;padding-inline:max(1.5rem,calc(50% - 26rem))}
 
 .survey{max-width:28rem;margin:0 auto;padding:1.5rem;text-align:center}.survey canvas{max-width:100%}.survey input{width:100%}.survey button{margin:.3rem}
 .agent{display:block;position:relative;contain:paint;isolation:isolate}.langs{text-align:right;margin:.3rem}
+
+.home a,.home button.plain,.survey button.plain{color:#10231b}.survey button[aria-pressed=true]{background:#f2c230}
+.dash{--a:#0f766e;max-width:52rem;margin:0 auto;padding:1rem;color:#10231b}
+.d-orders{--a:#c2410c}.d-products{--a:#15803d}.d-design{--a:#7e22ce}.d-settings{--a:#1d4ed8}.d-share{--a:#be185d}
+.dash header{background:var(--a);color:#fff;border-radius:1.2rem;padding:1.2rem}.dash header h1{margin:.4rem 0;color:#fff}.dash header a{color:#fff}
+.dash nav{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));margin:1rem 0}
+.dash nav button{background:var(--a);color:#fff;border:0;border-radius:1.2rem;padding:1.4rem;text-align:left;display:grid;gap:.3rem;cursor:pointer}.dash nav span{font-size:2rem}.dash nav small{color:#fff}
+.dash fieldset{background:#fff;border:0;border-left:6px solid var(--a);border-radius:1rem;margin:1rem 0;padding:1rem}
+.dash input,.dash textarea{background:#fff;border:2px solid #10231b30;border-radius:.6rem;padding:.6rem;width:100%}
