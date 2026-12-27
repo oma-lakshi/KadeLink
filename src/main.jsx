@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import { useEffect, useState } from 'react'
+import { useEffect, useState , useRef } from 'react'
 import { createClient } from '@supabase/supabase-js'
 import QRCode from 'qrcode'
 import './style.css'
@@ -35,6 +35,7 @@ addEventListener('keydown', e => {
 })
 
 function Create({ session }) {
+  const [need2fa, setNeed2fa] = useState(false), made = useRef()
   const [items, setItems] = useState([]), [ai, setAi] = useState(null), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false)
   const [shop, setShop] = useState({ name: '', whatsapp: '', instagram: '', objective: '', hours: '', address: '', email: '' })
   const [answers, setAnswers] = useState({}), [live, setLive] = useState(null)
@@ -74,7 +75,7 @@ function Create({ session }) {
   async function attach(file) { try { setPhoto(await shrink(file)); setMsg('') } catch { setMsg('Could not open that image.') } }
   async function read() {
     if (busy || !session || !(idea.trim() || photo)) return
-    setBusy(true); setMsg(''); setLog([]); setAi(null); go('build')
+    setBusy(true); setMsg(''); setLog([]); setAi(null); made.current = null; go('build')
     try {
       const d = await call({ image: photo || undefined, text: idea })
       setItems(d.items); setAi(d); setAnswers({})
@@ -84,9 +85,13 @@ function Create({ session }) {
   }
   async function finish() {
     if (busy) return
+    // the database only accepts new shops and products after the 2-step code
+    const { data: level } = await db.auth.mfa.getAuthenticatorAssuranceLevel()
+    if (level?.currentLevel !== 'aal2') return setNeed2fa(true)
+    setNeed2fa(false)
     setBusy(true); setMsg(''); setLog([])
     try {
-      const d = await call({ build: { name: shop.name, hours: shop.hours, address: shop.address, goal: shop.objective, idea, answers, ref: look.ref, photo: ai.seen, items: items.map(i => [i.en, i.price]) } })
+      const d = made.current ||= await call({ build: { name: shop.name, hours: shop.hours, address: shop.address, goal: shop.objective, idea, answers, ref: look.ref, photo: ai.seen, items: items.map(i => [i.en, i.price]) } })
       const slug = (shop.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'kade') + '-' + Math.random().toString(36).slice(2, 6)
       const row = { ...shop, name: shop.name.trim(), whatsapp: num(shop.whatsapp), slug, modules: ['menu', 'orders'], instagram: shop.instagram.replace(/^@|.*instagram\.com\//, '').replace(/\/.*/, '') || null, brief: { tagline: d.tagline }, page: d.page }
       const { data, error } = await db.from('shops').insert(row).select().single()
@@ -110,6 +115,7 @@ function Create({ session }) {
   ]
   const side = <Side db={db} session={session} google={google} drafts={drafts} current={id} onOpen={openDraft} onNew={fresh} onDelete={x => { const list = stored().filter(d => d.id !== x); localStorage.setItem(key, JSON.stringify(list)); setDrafts(list); if (x === id) fresh() }} />
   const page = body => <div className="app">{side}<div className="content">{body}</div></div>
+  if (view === 'build' && need2fa) return page(<Mfa onDone={finish} />)
   if (view === 'build' && !busy && !msg && ai) return page(<Survey key={id} steps={steps} onDone={finish} />)
   if (view === 'build') return page(<main className="survey">
     <h2>{busy ? 'KadeLink agents are working' : 'Build paused'}</h2>
