@@ -5,8 +5,16 @@ export async function onRequestPost({ request, env }) {
   const u = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, { headers: { apikey: env.SUPABASE_KEY, Authorization: request.headers.get('Authorization') || '' } })
   if (!u.ok) return json({ error: 'Sign in first.' }, 401)
   const { id, email } = await u.json()
+  if (!env.SUPABASE_SECRET_KEY) return json({ error: 'SUPABASE_SECRET_KEY is missing in Cloudflare. Add it, then redeploy.' }, 500)
+  if (!env.RESEND_API_KEY) return json({ error: 'RESEND_API_KEY is missing in Cloudflare. Add it, then redeploy.' }, 500)
   const c = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/issue_code`, { method: 'POST', headers: { apikey: env.SUPABASE_SECRET_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_user: id }) })
-  if (!c.ok) return json({ error: 'Code service is not set up.' }, 500)
+  if (!c.ok) {
+    console.log('issue_code', c.status, await c.text())
+    const why = c.status === 404 ? 'Run supabase/migration9.sql in the Supabase SQL editor.'
+      : c.status === 401 || c.status === 403 ? 'Check SUPABASE_SECRET_KEY in Cloudflare: it must be the secret key of this project.'
+      : 'Check the function logs in Cloudflare.'
+    return json({ error: `Could not create a code (${c.status}). ${why}` }, 500)
+  }
   const code = await c.json()
   if (!code) return json({ error: 'Wait a minute before asking again (10 codes a day).' }, 429)
   const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({

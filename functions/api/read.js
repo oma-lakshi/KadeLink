@@ -98,19 +98,19 @@ export async function onRequestPost({ request, env, waitUntil }) {
       else send({ step: 'Design agent: your website is ready', result: { tagline: clean({ tagline: w.tagline }).tagline, page: { html: w.html.slice(0, 18000), css: s(w.css, 16000), fonts: (Array.isArray(w.fonts) ? w.fonts : []).filter(f => /^[A-Za-z ]{2,30}$/.test(f)).slice(0, 2) } } })
       return out.close()
     }
-    send({ step: `Menu agent: reading your ${hasImg ? 'price list' : 'description'}` })
+    send({ step: `Menu agent: reading your ${hasImg ? 'photo' : 'description'}` })
     let seen = ''
     if (hasImg) {
       const v = await ask('Vision agent', EYES, '', true)
       if (!v?.seen) { send({ error: `No model could read the photo. ${why}` }); return out.close() }
       seen = JSON.stringify(v).slice(0, 5000)
-      send({ step: `Vision agent sees: ${s(v.seen, 160)}` })
+      send({ step: 'Vision agent: finished reading your photo' })
     }
     const first = await ask('Menu agent', FACTS + '\n' + PROMPT, said + (seen ? '\nThe photo was read as below. It outweighs any guess; never ask what it already answers: ' + seen : ''), false)
     if (!first) { send({ error: 'Our agents are busy. Your details are saved, so press Try again.' }); return out.close() }
     const result = clean(first)
     result.questions = done.length ? [] : result.questions.filter(q => !['goods', 'prices'].includes(q.topic) || !result.items.length)
-    send({ step: `Menu agent: found ${result.items.length} items and named them in 3 languages` })
+    send({ step: `Menu agent: finished reading your shop` })
     result.seen = seen
     send({ step: `Question agent: ${result.questions.length} things only you know`, result })
     return out.close()

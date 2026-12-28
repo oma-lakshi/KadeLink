@@ -117,5 +117,7 @@ main.board.s-night{max-width:none;padding-inline:max(1.5rem,calc(50% - 26rem))}
 @keyframes write{0%,28%{opacity:0;transform:translateX(-16px)}34%,90%{opacity:1;transform:none}96%,100%{opacity:0}}
 @keyframes phone{0%,55%{transform:translateX(100px)}65%,92%{transform:none}100%{transform:translateX(100px)}}
 @keyframes ping{0%,70%{opacity:0;transform:translateY(20px)}75%,92%{opacity:1;transform:none}100%{opacity:0}}
+.about{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:1rem;max-width:36rem;margin:1rem 0;text-align:left}.about dt{font-weight:700}.about dd{margin:.25rem 0 0}
+@media (prefers-reduced-motion:reduce){.kade .menu text{opacity:1}.kade .shutter{transform:scaleY(.05)}}
 .progress ol{list-style:none;padding:0;margin:.5rem 0}.progress li{padding:.3rem 0;opacity:.45}.progress li::before{content:"○ "}.progress .done,.progress .now,.progress .stop{opacity:1}.progress .done::before{content:"✓ "}.progress .now{color:#f2c230}.progress .now::before{content:"● "}.progress .stop::before{content:"✕ "}
 @media(max-width:760px){.side:has(.progress):not(.open){display:flex}.side:has(.progress):not(.open)>:not(.progress){display:none}}
