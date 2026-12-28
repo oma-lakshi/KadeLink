@@ -79,11 +79,14 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const { readable, writable } = new TransformStream(), out = writable.getWriter()
   const send = o => out.write(new TextEncoder().encode(JSON.stringify(o) + '\n')).catch(() => {})
   let why = ''
+  const fails = {}
+  // keep each model's error short, so all of them fit on screen
+  const reason = m => `${m.match(/^\d{3}/)?.[0] || ''} ${(m.match(/"message"\s*:\s*"([^"]*)/)?.[1] || m).slice(0, 90)}`.trim()
   const dead = new Set()
   const ask = async (who, prompt, said, img, use = models) => {
     for (let round = 0; round < 2; round++) {
       for (const { model, run } of use.filter(m => !dead.has(m.model))) {
-        try { return JSON.parse(await run(prompt, said, img)) } catch (e) { why = `${model}: ${e.message.slice(0, 140)}`; console.log(model, e.message); if (/^(400|401|403|404)|PerDay/.test(e.message) || /^429[\s\S]*PerDay/.test(e.message)) dead.add(model); send({ step: `${who}: busy, switching to a backup` }) }
+        try { return JSON.parse(await run(prompt, said, img)) } catch (e) { fails[model] = reason(e.message); why = Object.entries(fails).map(([m, r]) => `${m}: ${r}`).join(' | '); console.log(model, e.message); if (/^(400|401|403|404)|PerDay/.test(e.message) || /^429[\s\S]*PerDay/.test(e.message)) dead.add(model); send({ step: `${who}: busy, switching to a backup` }) }
       }
       if (!round) await new Promise(ok => setTimeout(ok, 2000))
     }
