@@ -123,7 +123,7 @@ function Create({ session }) {
     {!busy && msg && <button autoFocus onClick={ai ? finish : read}>Try again</button>} {!busy && <button className="plain" onClick={() => go('edit')}>Back</button>}</main>)
   return page(<main className="home">
     <div className="top"><img className="logo" src="/logo.png" alt="KadeLink" />
-    <h1>Your kade, online by tonight.</h1>
+    <h1>Your shop, online by tonight.</h1>
     <p>Describe your shop, or paste or upload a photo of your menu. KadeLink’s agents build the rest.</p>
     <div className="pad">
       <textarea rows="3" aria-label="Describe your shop" placeholder="Type here, or paste a photo (Ctrl+V). Enter to build." value={idea} onChange={e => { setIdea(e.target.value); sessionStorage.setItem('idea', e.target.value) }}
