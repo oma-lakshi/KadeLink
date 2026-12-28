@@ -32,7 +32,7 @@ const MODULES = ['menu', 'orders', 'instagram', 'hours', 'map']
 
 async function post(url, headers, body) {
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(url.includes('google') ? 150000 : 60000) })
-  if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`)
+  if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 1500)}`)
   return r.json()
 }
 // never trust model output: clamp everything before it reaches the page
@@ -74,14 +74,16 @@ export async function onRequestPost({ request, env, waitUntil }) {
     if (hasImg) content.push({ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + image } })
     const r = await post('https://api.groq.com/openai/v1/chat/completions', { Authorization: `Bearer ${env.GROQ_API_KEY}` }, { model, messages: [{ role: 'user', content }], response_format: { type: 'json_object' }, reasoning_format: 'hidden' })
     return r.choices[0].message.content } })
-  const models = [gemini(env.GEMINI_MODEL || 'gemini-3.8-flash'), gemini('gemini-3.5-flash-lite'), ...(env.GROQ_API_KEY ? [groq(env.GROQ_MODEL || 'qwen/qwen3.8-27b')] : [])]
+  const big = gemini(env.GEMINI_MODEL || 'gemini-3.8-flash'), lite = gemini('gemini-3.5-flash-lite')
+  const models = [lite, gemini('gemini-3.1-flash-lite'), ...(env.GROQ_API_KEY ? [groq(env.GROQ_MODEL || 'qwen/qwen3.8-27b')] : [])]
   const { readable, writable } = new TransformStream(), out = writable.getWriter()
   const send = o => out.write(new TextEncoder().encode(JSON.stringify(o) + '\n')).catch(() => {})
   let why = ''
+  const dead = new Set()
   const ask = async (who, prompt, said, img, use = models) => {
     for (let round = 0; round < 2; round++) {
-      for (const { model, run } of use) {
-        try { return JSON.parse(await run(prompt, said, img)) } catch (e) { why = `${model}: ${e.message.slice(0, 140)}`; console.log(model, e.message); send({ step: `${who}: busy, switching to a backup` }) }
+      for (const { model, run } of use.filter(m => !dead.has(m.model))) {
+        try { return JSON.parse(await run(prompt, said, img)) } catch (e) { why = `${model}: ${e.message.slice(0, 140)}`; console.log(model, e.message); if (/^(400|401|403|404)|PerDay/.test(e.message) || /^429[\s\S]*PerDay/.test(e.message)) dead.add(model); send({ step: `${who}: busy, switching to a backup` }) }
       }
       if (!round) await new Promise(ok => setTimeout(ok, 2000))
     }
@@ -91,7 +93,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
       send({ step: 'Design agent: designing and coding your website (can take 2 minutes)' })
       const ref = REFS[build.ref] || Object.values(REFS)[Math.floor(Math.random() * 3)]
       // design is Gemini only: the backup model is kept for reading, not for building
-      const w = await ask('Design agent', FACTS + '\n' + BUILDER + '\nSTYLE REFERENCE: ' + ref, 'SHOP: ' + JSON.stringify(build).slice(0, 8000), false, models.slice(0, 2))
+      const w = await ask('Design agent', FACTS + '\n' + BUILDER + '\nSTYLE REFERENCE: ' + ref, 'SHOP: ' + JSON.stringify(build).slice(0, 8000), false, [big, lite])
       if (typeof w?.html !== 'string' || !w.html.includes('data-menu')) send({ error: `The design agent failed. ${why}` })
       else send({ step: 'Design agent: your website is ready', result: { tagline: clean({ tagline: w.tagline }).tagline, page: { html: w.html.slice(0, 18000), css: s(w.css, 16000), fonts: (Array.isArray(w.fonts) ? w.fonts : []).filter(f => /^[A-Za-z ]{2,30}$/.test(f)).slice(0, 2) } } })
       return out.close()
@@ -100,7 +102,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
     let seen = ''
     if (hasImg) {
       const v = await ask('Vision agent', EYES, '', true)
-      if (!v?.seen) { send({ error: 'No model could read the photo. Check the Cloudflare function logs, then try again.' }); return out.close() }
+      if (!v?.seen) { send({ error: `No model could read the photo. ${why}` }); return out.close() }
       seen = JSON.stringify(v).slice(0, 5000)
       send({ step: `Vision agent sees: ${s(v.seen, 160)}` })
     }

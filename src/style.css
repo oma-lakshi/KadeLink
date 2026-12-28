@@ -107,3 +107,15 @@ main.board.s-night{max-width:none;padding-inline:max(1.5rem,calc(50% - 26rem))}
 .dash nav button{background:var(--a);color:#fff;border:0;border-radius:1.2rem;padding:1.4rem;text-align:left;display:grid;gap:.3rem;cursor:pointer}.dash nav span{font-size:2rem}.dash nav small{color:#fff}
 .dash fieldset{background:#fff;border:0;border-left:6px solid var(--a);border-radius:1rem;margin:1rem 0;padding:1rem}
 .dash input,.dash textarea{background:#fff;border:2px solid #10231b30;border-radius:.6rem;padding:.6rem;width:100%}
+
+.kade{width:100%;max-width:36rem}.kade text{font:600 16px system-ui;fill:#10231b}.kade .sign text{fill:#fff;font-size:24px}.kade .ping text{fill:#fff;font-size:11px}
+.kade .shutter{transform-origin:0 94px;animation:shut 20s infinite}.kade .sign{animation:sign 20s infinite}.kade .awning{animation:awn 20s infinite}
+.kade .menu text{opacity:0;animation:write 20s infinite both}.kade .phone{animation:phone 20s infinite}.kade .ping{animation:ping 20s infinite}
+@keyframes shut{0%,8%{transform:scaleY(1)}28%,92%{transform:scaleY(.05)}100%{transform:scaleY(1)}}
+@keyframes sign{0%{opacity:0;transform:translateY(-30px)}10%,95%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes awn{0%,12%{opacity:0}20%,95%{opacity:1}100%{opacity:0}}
+@keyframes write{0%,28%{opacity:0;transform:translateX(-16px)}34%,90%{opacity:1;transform:none}96%,100%{opacity:0}}
+@keyframes phone{0%,55%{transform:translateX(100px)}65%,92%{transform:none}100%{transform:translateX(100px)}}
+@keyframes ping{0%,70%{opacity:0;transform:translateY(20px)}75%,92%{opacity:1;transform:none}100%{opacity:0}}
+.progress ol{list-style:none;padding:0;margin:.5rem 0}.progress li{padding:.3rem 0;opacity:.45}.progress li::before{content:"○ "}.progress .done,.progress .now,.progress .stop{opacity:1}.progress .done::before{content:"✓ "}.progress .now{color:#f2c230}.progress .now::before{content:"● "}.progress .stop::before{content:"✕ "}
+@media(max-width:760px){.side:has(.progress):not(.open){display:flex}.side:has(.progress):not(.open)>:not(.progress){display:none}}

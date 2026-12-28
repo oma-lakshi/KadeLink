@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { useEffect, useState , useRef } from 'react'
 import { createClient } from '@supabase/supabase-js'
-import QRCode from 'qrcode'
+import Building, { Progress } from './Building.jsx'
 import './style.css'
 import { Side, Landing, STYLES, THEMES } from './Shell.jsx'
 import Shop, { ShopView } from './Site.jsx'
@@ -85,9 +85,9 @@ function Create({ session }) {
   }
   async function finish() {
     if (busy) return
-    // the database only accepts new shops and products after the 2-step code
-    const { data: level } = await db.auth.mfa.getAuthenticatorAssuranceLevel()
-    if (level?.currentLevel !== 'aal2') return setNeed2fa(true)
+    // the database only accepts new shops and products after the emailed code
+    const { data: verified } = await db.rpc('mfa_ok')
+    if (!verified) return setNeed2fa(true)
     setNeed2fa(false)
     setBusy(true); setMsg(''); setLog([])
     try {
@@ -113,13 +113,13 @@ function Create({ session }) {
     field('email', 'Contact email? (optional)', { check: v => !v || /^[^@ ]+@[^@ ]+\.[^@ ]+$/.test(v), error: 'Check the email, or clear it.' }),
     { q: 'What feel do you want?', value: look.ref || '', set: v => setLook({ ref: v }), options: [['cosy', 'Calm and friendly'], ['bold', 'Bold and energetic'], ['classic', 'Elegant cafe'], ['', 'Surprise me']] }
   ]
-  const side = <Side db={db} session={session} google={google} drafts={drafts} current={id} onOpen={openDraft} onNew={fresh} onDelete={x => { const list = stored().filter(d => d.id !== x); localStorage.setItem(key, JSON.stringify(list)); setDrafts(list); if (x === id) fresh() }} />
+  const side = <Side progress={view === 'build' && (busy || msg) && <Progress log={log} busy={busy} />} db={db} session={session} google={google} drafts={drafts} current={id} onOpen={openDraft} onNew={fresh} onDelete={x => { const list = stored().filter(d => d.id !== x); localStorage.setItem(key, JSON.stringify(list)); setDrafts(list); if (x === id) fresh() }} />
   const page = body => <div className="app">{side}<div className="content">{body}</div></div>
   if (view === 'build' && need2fa) return page(<Mfa onDone={finish} />)
   if (view === 'build' && !busy && !msg && ai) return page(<Survey key={id} steps={steps} onDone={finish} />)
   if (view === 'build') return page(<main className="survey">
     <h2>{busy ? 'KadeLink agents are working' : 'Build paused'}</h2>
-    <ol aria-live="polite">{log.map((x, i) => <li key={i}>{x}</li>)}</ol><p role="status">{msg}</p>
+    {busy && <Building />}<p aria-live="polite">{log.at(-1)}</p><p role="status">{msg}</p>
     {!busy && msg && <button autoFocus onClick={ai ? finish : read}>Try again</button>} {!busy && <button className="plain" onClick={() => go('edit')}>Back</button>}</main>)
   return page(<main className="home">
     <div className="top"><img className="logo" src="/logo.png" alt="KadeLink" />
@@ -141,28 +141,23 @@ function Create({ session }) {
 }
 
 function Mfa({ onDone }) {
-  const [step, setStep] = useState('check'), [code, setCode] = useState(''), [f, setF] = useState(), [msg, setMsg] = useState('')
-  useEffect(() => { (async () => {
-    const { data: a } = await db.auth.mfa.getAuthenticatorAssuranceLevel()
-    if (a.currentLevel === 'aal2') return onDone()
-    const { data } = await db.auth.mfa.listFactors(), t = data.totp[0]
-    if (t) { setF({ id: t.id }); setStep('verify') } else setStep('offer')
-  })() }, [])
-  async function enroll() {
-    const all = (await db.auth.mfa.listFactors()).data?.all || []
-    for (const x of all.filter(x => x.status !== 'verified')) await db.auth.mfa.unenroll({ factorId: x.id })
-    const { data, error } = await db.auth.mfa.enroll({ factorType: 'totp' })
-    if (error) return setMsg(error.message); setF({ id: data.id, qr: data.totp.qr_code }); setStep('verify')
+  const [sent, setSent] = useState(false), [code, setCode] = useState(''), [msg, setMsg] = useState('Checking…'), [busy, setBusy] = useState(false)
+  async function send() {
+    setBusy(true); setMsg('Sending your code…')
+    const { data } = await db.auth.getSession()
+    const r = await fetch('/api/code', { method: 'POST', headers: { Authorization: `Bearer ${data.session.access_token}` } })
+    const d = await r.json().catch(() => ({}))
+    setBusy(false); setSent(r.ok || r.status === 429); setMsg(r.ok ? `Code sent to ${d.email}. Check spam too.` : d.error || 'Could not send the code.')
   }
+  const once = useRef()
+  useEffect(() => { if (once.current) return; once.current = true; db.rpc('mfa_ok').then(({ data }) => data ? onDone() : send()) }, [])
   async function verify() {
-    const { error } = await db.auth.mfa.challengeAndVerify({ factorId: f.id, code })
-    error ? setMsg('Wrong code. Check your authenticator app.') : onDone()
+    const { data, error } = await db.rpc('check_code', { p_code: code.trim() })
+    data ? onDone() : setMsg(error ? error.message : 'Wrong or expired code.')
   }
-  if (step === 'check') return <main className="board">Checking…</main>
-  if (step === 'offer') return <main className="board"><h1>Add a second step</h1><p>Protect your orders with a 6-digit code from an authenticator app.</p>
-    <button onClick={enroll}>Set up code</button><p>{msg}</p></main>
-  return <main className="board"><h1>Enter your code</h1>{f.qr && <><p>Scan with Google Authenticator, then type the code.</p><img src={f.qr} alt="Authenticator QR code" width="200" /></>}
-    <div data-enter><input autoFocus inputMode="numeric" maxLength="6" value={code} onChange={e => setCode(e.target.value)} /><button data-go onClick={verify}>Verify</button></div><p role="alert">{msg}</p></main>
+  return <main className="board"><h1>Check your email</h1>
+    {sent && <div data-enter><input autoFocus aria-label="6-digit code" autoComplete="one-time-code" inputMode="numeric" maxLength="6" value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} /><button data-go onClick={verify}>Verify</button></div>}
+    <p role="status">{msg}</p><button className="plain" disabled={busy} onClick={send}>Send a new code</button></main>
 }
 
 function App() {

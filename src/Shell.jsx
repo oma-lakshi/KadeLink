@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 export const STYLES = ['board', 'paper', 'night', 'tiles'], THEMES = ['sunset', 'ocean', 'leaf', 'berry']
 
-export function Side({ db, session, google, drafts, current, onOpen, onNew, onDelete }) {
+export function Side({ db, session, google, drafts, current, onOpen, onNew, onDelete, progress }) {
   const [menu, setMenu] = useState(), [gone, setGone] = useState([]), [q, setQ] = useState(''), [shops, setShops] = useState([]), [open, setOpen] = useState(false)
   const uid = session?.user.id
   useEffect(() => { if (uid) db.from('shops').select('name,slug').eq('owner', uid).then(({ data }) => setShops(data || [])) }, [uid, current])
@@ -19,6 +19,7 @@ export function Side({ db, session, google, drafts, current, onOpen, onNew, onDe
       <b>KadeLink</b>
       <button className="plain" onClick={onNew}>＋ New shop</button>
       <input type="search" placeholder="Search" aria-label="Search history" value={q} onChange={e => setQ(e.target.value)} />
+      {progress}
       <div className="history">
         <small>History</small>
         {drafts.filter(d => match(d.title)).map(d => <div className="entry" key={d.id} onContextMenu={e => at(e, draftMenu(d))}><button className="plain" aria-current={d.id === current} onClick={() => { setOpen(false); onOpen(d) }}>{d.title}</button><button className="plain" aria-label="Options" onClick={e => at(e, draftMenu(d))}>⋯</button></div>)}
