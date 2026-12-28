@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ShopView, SECTIONS } from './Site.jsx'
 import Hold from './Hold.jsx'
 import { uploadPhoto } from './Products.jsx'
-const TEXT = [['title', 'Shop name shown on the page'], ['tagline', 'Big headline'], ['button', 'Button text'], ['menuTitle', 'Menu heading'], ['aboutTitle', 'About heading'], ['about', 'About text'], ['contactTitle', 'Contact heading']]
+const TEXT = [['story', 'How it all began (shown at the end)'], ['title', 'Shop name shown on the page'], ['tagline', 'Big headline'], ['button', 'Button text'], ['menuTitle', 'Menu heading'], ['aboutTitle', 'About heading'], ['about', 'About text'], ['contactTitle', 'Contact heading']]
 export default function Editor({ db, uid, shop, save, setMsg }) {
   const [d, setD] = useState(shop.design || {}), [drag, setDrag] = useState()
   const order = [...new Set([...(d.order || []), ...SECTIONS])]

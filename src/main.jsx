@@ -96,10 +96,10 @@ function Create({ session }) {
     setNeed2fa(false)
     setBusy(true); setMsg(''); setLog([])
     try {
-      const d = made.current ||= await call({ build: { name: shop.name, hours: shop.hours, address: shop.address, goal: shop.objective, story, hasLogo: !!logo.length, photoCount: shots.length, idea, answers, ref: look.ref, photo: ai.seen, items: items.map(i => [i.en, i.price]) } })
+      const d = made.current ||= await call({ build: { name: shop.name, hours: shop.hours, address: shop.address, goal: shop.objective, story: { ...story, how: undefined }, hasLogo: !!logo.length, photoCount: shots.length, idea, answers, ref: look.ref, photo: ai.seen, items: items.map(i => [i.en, i.price]) } })
       const slug = (shop.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'kade') + '-' + Math.random().toString(36).slice(2, 6)
       const up = f => uploadPhoto(db, session.user.id, f)
-      const design = { ...(logo[0] && { logo: await up(logo[0]) }), gallery: await Promise.all(shots.slice(0, 6).map(up)) }
+      const design = { ...(logo[0] && { logo: await up(logo[0]) }), gallery: await Promise.all(shots.slice(0, 6).map(up)), ...(story.how && { story: story.how.slice(0, 500) }) }
       const row = { design, ...shop, name: shop.name.trim(), whatsapp: num(shop.whatsapp), slug, modules: ['menu', 'orders'], instagram: shop.instagram.replace(/^@|.*instagram\.com\//, '').replace(/\/.*/, '') || null, brief: { tagline: d.tagline }, page: d.page }
       const { data, error } = await db.from('shops').insert(row).select().single()
       if (error) throw new Error(error.message)
@@ -151,7 +151,6 @@ function Create({ session }) {
           <button onClick={read} disabled={busy || !(idea.trim() || photo)}>Build my shop</button></>}
     </div></div>
     <p role="status">{msg}</p>
-    {mine.length > 0 && <section><h2>Your shops</h2>{mine.map(s => <p key={s.slug}><b>{s.name}</b><br /><a href={`/s/${s.slug}`}>{location.host}/s/{s.slug}</a><br /><a href={`/s/${s.slug}/dashboard`}>Dashboard</a></p>)}</section>}
     <Landing onExample={t => { setIdea(t); scrollTo({ top: 0, behavior: 'smooth' }) }} />
   </main>)
 }

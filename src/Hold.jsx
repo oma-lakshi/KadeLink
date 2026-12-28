@@ -8,9 +8,8 @@ export default function Hold({ children, onDone, ...p }) {
     const el = e.currentTarget; set('holding')
     t.current = setTimeout(() => {
       set('burst'); navigator.vibrate?.(60)
-      const win = el.closest('fieldset,.ctx,.editor,main') || document.body
-      win.classList.add('flash')
-      setTimeout(() => { win.classList.remove('flash'); set(''); onDone() }, 650)
+      const hit = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'wasted' }))
+      setTimeout(() => { hit.remove(); set(''); onDone() }, 1300)
     }, 1500)
   }
   const key = e => e.key === ' ' || e.key === 'Enter'

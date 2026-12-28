@@ -20,7 +20,7 @@ export async function onRequestPost({ request, env }) {
   const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({
     from: env.MAIL_FROM || 'KadeLink <onboarding@resend.dev>', to: email, subject: `${code} is your KadeLink code`,
     text: `Your KadeLink code is ${code}. It expires in 10 minutes.`,
-    html: `<div style="font-family:Arial;text-align:center;padding:24px;background:#e8eddf;color:#10231b"><h2>Your KadeLink code</h2><p style="font-size:36px;font-weight:bold;letter-spacing:8px;user-select:all;-webkit-user-select:all">${code}</p><p><a href="${url.origin}/copy#${code}" style="background:#f2c230;color:#10231b;padding:12px 28px;border-radius:30px;text-decoration:none;font-weight:bold">Copy code</a></p><p>Expires in 10 minutes. If you did not ask for it, ignore this email.</p></div>` }) })
+    html: `<div style="font-family:Arial;text-align:center;padding:24px;background:#e8eddf;color:#10231b"><h2>Your KadeLink code</h2><p style="font-size:36px;font-weight:bold;letter-spacing:8px;user-select:all;-webkit-user-select:all">${code}</p><p>Tap or click the code to select it, then copy.</p><p>Expires in 10 minutes. If you did not ask for it, ignore this email.</p></div>` }) })
   if (!r.ok) { console.log(await r.text()); return json({ error: `Email failed (${r.status}). Check the Resend settings.` }, 502) }
   return json({ email })
 }

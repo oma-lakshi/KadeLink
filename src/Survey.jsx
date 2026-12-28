@@ -30,10 +30,21 @@ function Bucket({ level }) {
   return <canvas ref={ref} width="300" height="300" role="img" aria-label={`Survey ${Math.round(level * 100)}% done`} />
 }
 function Files({ q }) {
-  const [urls, setUrls] = useState([])
+  const [urls, setUrls] = useState([]), [note, setNote] = useState(''), max = q.many ? 6 : 1
+  // only real pictures get in: the type must match and the browser must be able to decode it
+  async function add(list) {
+    const good = []
+    for (const f of list) if (/^image\/(jpeg|png|webp)$/.test(f.type)) try { await createImageBitmap(f); good.push(f) } catch {}
+    setNote(good.length < list.length ? 'Only JPG, PNG or WebP pictures can be added.' : q.many && q.files.length + good.length > max ? 'You can add up to 6 photos.' : '')
+    if (good.length) q.setFiles(old => q.many ? [...old, ...good].slice(0, max) : [good[0]])
+  }
+  useEffect(() => { const paste = e => { if (e.clipboardData.files.length) { e.preventDefault(); add([...e.clipboardData.files]) } }
+    addEventListener('paste', paste); return () => removeEventListener('paste', paste) })
   useEffect(() => { let on = true; Promise.all(q.files.map(f => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(f) }))).then(u => on && setUrls(u)); return () => { on = false } }, [q.files])
-  return <><input type="file" aria-label={q.q} accept="image/jpeg,image/png,image/webp" multiple={q.many} onChange={e => q.setFiles([...e.target.files].slice(0, q.many ? 6 : 1))} />
-    <div className="thumbs">{urls.map((u, i) => <img key={i} className="thumb" src={u} alt="" />)}</div></>
+  return <><input type="file" aria-label={q.q} accept="image/jpeg,image/png,image/webp" multiple={q.many} onChange={e => { add([...e.target.files]); e.target.value = '' }} />
+    <small>You can also copy a picture and paste it here (Ctrl+V).</small><p role="alert">{note}</p>
+    <div className="thumbs">{urls.map((u, i) => <figure key={i}><img className="thumb" src={u} alt={`Picture ${i + 1}`} />
+      <button type="button" className="plain danger" onClick={() => q.setFiles(old => old.filter((_, n) => n !== i))}>Delete</button></figure>)}</div></>
 }
 export default function Survey({ steps, onDone }) {
   const [n, setN] = useState(0), [err, setErr] = useState(''), q = steps[n]
@@ -42,7 +53,7 @@ export default function Survey({ steps, onDone }) {
   return <main className="survey"><Bucket level={n / steps.length} /><b>{Math.round(n / steps.length * 100)}%</b>
     {q ? <div key={n} data-enter><h2>{q.q}</h2>
       {q.options?.map(([v, l]) => <button key={v} className="plain" aria-pressed={q.value === v} onClick={() => { q.set(v); go(n + 1) }}>{l}</button>)}
-      {q.files ? <Files q={q} />
+      {q.files ? <Files key={q.q} q={q} />
         : q.long ? <textarea autoFocus rows="4" maxLength="600" aria-label={q.q} placeholder={q.hint || 'Type here'} value={q.value} onChange={e => q.set(e.target.value)} />
         : <input autoFocus aria-label={q.q} placeholder={q.options?.length ? 'Or type, then press Enter' : 'Type, then press Enter'} value={q.value} onChange={e => q.set(e.target.value)} />}
       <p role="alert">{err}</p>{n > 0 && <button className="plain" onClick={() => go(n - 1)}>Back</button>} {q.skip && <button className="plain" onClick={() => go(n + 1)}>Skip</button>} <button data-go onClick={next}>Next</button></div>

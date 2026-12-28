@@ -54,3 +54,15 @@ button.hold,button.danger,.dash button.hold,.dash button.danger,.ctx button.hold
 @media(max-width:760px){.gnav .pages{order:3;width:100%;justify-content:space-between}.gnav{border-radius:1.3rem}}
 .gallery{display:grid;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));padding:1rem}.gallery img{width:100%;aspect-ratio:4/3;object-fit:cover;margin:0;border-radius:1rem}
 html[data-theme=dark] .site{--bg:#141030;--fg:#f4f1ff;--card:#231d45}
+
+.hold.holding{transform:scale(1.6);transition:transform 1.5s linear;z-index:5}
+.wasted{position:fixed;inset:0;z-index:100;pointer-events:none;background:radial-gradient(circle,#c8000066 20%,#7a0000ee);backdrop-filter:grayscale(1) contrast(1.4) blur(2px);animation:wasted 1.3s ease-out forwards}
+@keyframes wasted{0%{opacity:0}8%,55%{opacity:1}100%{opacity:0}}
+.thumbs figure{margin:0;display:grid;justify-items:center}.thumbs img{margin:0}
+.lead{position:relative;display:grid;place-content:center;justify-items:center;text-align:center;gap:1rem;min-height:min(78vh,42rem);padding:2rem 1rem;color:#fff;isolation:isolate}
+.lead>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;margin:0;z-index:-2;mix-blend-mode:normal}
+.lead::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(#0008,#0006,#000b)}
+.lead h1{margin:0;color:#fff;text-shadow:0 2px 16px #000a}.lead h1::after{display:none}.lead p{margin:0;font-size:1.25rem}
+.lead button.plain{background:#fff;color:#111;border-radius:2rem;padding:.8rem 1.8rem;margin:0;text-decoration:none}
+.end{text-align:center;padding:3rem 1.2rem 6rem;background:#15121f;color:#fff}.end p{margin:.5rem auto}.end a{color:#fff}.end img{width:6rem;height:6rem;object-fit:cover;border-radius:50%;margin:1.5rem auto .5rem;mix-blend-mode:normal}
+.story{text-align:center;padding:2.5rem 1.2rem;color:var(--ink);background:var(--card)}.story p{margin:auto;max-width:40rem;white-space:pre-line}

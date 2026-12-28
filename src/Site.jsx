@@ -10,6 +10,10 @@ export function ShopView({ db, shop, design = shop.design || {}, preview }) {
   const [at, setAt] = useState(() => preview ? 'home' : path())
   const goPage = k => { if (!preview) history.pushState({}, '', `/s/${shop.slug}${k === 'home' ? '' : '/' + k}`); setAt(k); scrollTo(0, 0) }
   useEffect(() => { const back = () => setAt(path()); addEventListener('popstate', back); return () => removeEventListener('popstate', back) }, [])
+  useEffect(() => { if (preview) return
+    document.title = shop.name
+    const icon = document.querySelector('link[rel=icon]'); if (icon && design.logo) { icon.removeAttribute('type'); icon.href = design.logo }
+  }, [])
   const b = shop.brief || {}, t = (k, fallback) => (lang === 'en' && design[k]) || fallback
   const items = [...shop.items].filter(x => x.available).sort((a, z) => a.id - z.id)
   const picked = items.filter(x => cart[x.id] > 0), total = picked.reduce((s, x) => s + x.price * cart[x.id], 0)
@@ -42,11 +46,17 @@ export function ShopView({ db, shop, design = shop.design || {}, preview }) {
   const list = [...new Set([...(design.order || []), ...SECTIONS])].filter(k => parts[k])
   const cartBox = total > 0 && <aside className="cart" data-enter>{['name', 'phone', 'note'].map(k => <input key={k} aria-label={k} placeholder={k === 'name' ? 'Your name' : `Your ${k} (optional)`} value={who[k]} onChange={e => setWho({ ...who, [k]: e.target.value })} />)}
       <p role="alert">{err}</p><button className="cta" data-go onClick={order}>Send order on WhatsApp, Rs. {total}</button></aside>
+  const photo = design.hero || design.gallery?.[0], lead = multi && at === 'home' && photo, more = design.gallery?.filter(u => u !== photo)
   if (shop.page?.html) return <div lang={lang}>
     <ShopNav logo={design.logo} name={design.title || shop.name} at={multi && at} go={goPage} lang={lang} setLang={setLang} />
-    <AgentPage page={shop.page} lang={lang} at={multi && at} go={goPage}
-      slots={{ menu: <>{parts.menu.props.children[2]}{cartBox}</>, contact: parts.contact,
-        gallery: design.gallery?.length > 0 && <div className="gallery">{design.gallery.map(u => <img key={u} src={u} alt="" loading="lazy" />)}</div> }} /></div>
+    {lead && <header className="lead"><img src={photo} alt="" /><h1>{design.title || shop.name}</h1><p>{t('tagline', b.tagline?.[lang] || '')}</p>
+      <button className="plain" onClick={() => goPage('menu')}>{t('button', { en: 'See our products', si: 'අපේ නිෂ්පාදන', ta: 'எங்கள் பொருட்கள்' }[lang])}</button></header>}
+    <AgentPage page={shop.page} lang={lang} at={multi && at} go={goPage} hideHero={!!lead}
+      slots={{ menu: <>{parts.menu.props.children[2]}{cartBox}</>,
+        gallery: more?.length > 0 && <div className="gallery">{more.map(u => <img key={u} src={u} alt="" loading="lazy" />)}</div> }} />
+    {design.story && (!multi || at === 'home' || at === 'about') && <section className="story"><h2>{{ en: 'How it all began', si: 'අපි ආරම්භ කළ හැටි', ta: 'எங்கள் தொடக்கம்' }[lang]}</h2><p>{design.story}</p></section>}
+    <div className="end">{parts.contact.props.children}{design.logo && <img src={design.logo} alt="" />}<p><b>{design.title || shop.name}</b></p></div>
+  </div>
   return <div className={`site k-${b.style || 'board'} c-${b.theme || 'sunset'}${preview ? ' preview' : ''}`} lang={lang}>
     <header className="top">
       {shop.video ? <video src={shop.video} autoPlay muted loop playsInline /> : design.hero && <img src={design.hero} alt="" />}
