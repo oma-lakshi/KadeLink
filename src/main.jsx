@@ -1,12 +1,16 @@
 import { createRoot } from 'react-dom/client'
 import { useEffect, useState , useRef } from 'react'
 import { createClient } from '@supabase/supabase-js'
-import Building, { Progress } from './Building.jsx'
+import Building from './Building.jsx'
 import './style.css'
+import './fx.css'
+import './theme.js'
+import BuildPanel from './BuildPanel.jsx'
 import { Side, Landing, STYLES, THEMES } from './Shell.jsx'
 import Shop, { ShopView } from './Site.jsx'
 import Survey from './Survey.jsx'
 import Dashboard from './Dashboard.jsx'
+import { uploadPhoto } from './Products.jsx'
 
 const db = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_KEY)
 const google = () => db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.href } })
@@ -72,6 +76,7 @@ function Create({ session }) {
     if (!d) throw new Error('Connection dropped. Press Try again.')
     return d
   }
+  const [logo, setLogo] = useState([]), [shots, setShots] = useState([]), [story, setStory] = useState({})
   async function attach(file) { try { setPhoto(await shrink(file)); setMsg('') } catch { setMsg('Could not open that image.') } }
   async function read() {
     if (busy || !session || !(idea.trim() || photo)) return
@@ -91,9 +96,11 @@ function Create({ session }) {
     setNeed2fa(false)
     setBusy(true); setMsg(''); setLog([])
     try {
-      const d = made.current ||= await call({ build: { name: shop.name, hours: shop.hours, address: shop.address, goal: shop.objective, idea, answers, ref: look.ref, photo: ai.seen, items: items.map(i => [i.en, i.price]) } })
+      const d = made.current ||= await call({ build: { name: shop.name, hours: shop.hours, address: shop.address, goal: shop.objective, story, hasLogo: !!logo.length, photoCount: shots.length, idea, answers, ref: look.ref, photo: ai.seen, items: items.map(i => [i.en, i.price]) } })
       const slug = (shop.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'kade') + '-' + Math.random().toString(36).slice(2, 6)
-      const row = { ...shop, name: shop.name.trim(), whatsapp: num(shop.whatsapp), slug, modules: ['menu', 'orders'], instagram: shop.instagram.replace(/^@|.*instagram\.com\//, '').replace(/\/.*/, '') || null, brief: { tagline: d.tagline }, page: d.page }
+      const up = f => uploadPhoto(db, session.user.id, f)
+      const design = { ...(logo[0] && { logo: await up(logo[0]) }), gallery: await Promise.all(shots.slice(0, 6).map(up)) }
+      const row = { design, ...shop, name: shop.name.trim(), whatsapp: num(shop.whatsapp), slug, modules: ['menu', 'orders'], instagram: shop.instagram.replace(/^@|.*instagram\.com\//, '').replace(/\/.*/, '') || null, brief: { tagline: d.tagline }, page: d.page }
       const { data, error } = await db.from('shops').insert(row).select().single()
       if (error) throw new Error(error.message)
       const rows = items.filter(x => x.en && x.price != null).map(x => ({ shop_id: data.id, en: x.en, si: x.si, ta: x.ta, price: x.price }))
@@ -103,23 +110,32 @@ function Create({ session }) {
     } catch (err) { setMsg(err.message); setBusy(false) }
   }
   const field = (k, q, extra) => ({ q, value: shop[k], set: v => set(k, v), ...extra })
+  const tell = (k, q, extra) => ({ q, value: story[k] || '', set: v => setStory(s => ({ ...s, [k]: v })), skip: true, ...extra })
   const steps = ai && [
+    { q: 'Add your shop logo', files: logo, setFiles: setLogo, skip: true },
+    { q: 'Add a few photos of your shop or products (up to 6)', files: shots, setFiles: setShots, many: true, skip: true },
     field('name', 'What is your shop called?', { check: v => v.trim().length > 1, error: 'Type your shop name.' }),
     ...ai.questions.filter(q => !['name', 'hours', 'address', 'email', 'look'].includes(q.topic)).map(q => ({ q: q.q, value: answers[q.q] || '', set: v => setAnswers(a => ({ ...a, [q.q]: v })), options: q.options.map(o => [o, o]) })),
+    tell('since', 'When did you first start the shop?'),
+    tell('how', 'How did it all begin?', { long: true }),
+    tell('best', 'What do customers love most?'),
+    tell('special', 'What makes your shop different?', { long: true }),
     field('whatsapp', 'WhatsApp number for orders?', { check: v => /^94\d{9}$/.test(num(v)), error: 'Use a number like 077 123 4567.' }),
     field('hours', 'Opening hours? (optional)'),
     field('address', 'Where is the shop? (optional)'),
     field('instagram', 'Instagram name? (optional)'),
     field('email', 'Contact email? (optional)', { check: v => !v || /^[^@ ]+@[^@ ]+\.[^@ ]+$/.test(v), error: 'Check the email, or clear it.' }),
-    { q: 'What feel do you want?', value: look.ref || '', set: v => setLook({ ref: v }), options: [['cosy', 'Calm and friendly'], ['bold', 'Bold and energetic'], ['classic', 'Elegant cafe'], ['', 'Surprise me']] }
+    { q: 'What feel do you want?', value: look.ref || '', set: v => setLook({ ref: v }), options: [['cosy', 'Calm and friendly'], ['bold', 'Bold and energetic'], ['classic', 'Elegant cafe'], ['', 'Surprise me']] },
+    tell('extra', 'What else should your website have?', { long: true, hint: 'For example: a festival offers section, big photos, a playful style' })
   ]
-  const side = <Side progress={view === 'build' && (busy || msg) && <Progress log={log} busy={busy} />} db={db} session={session} google={google} drafts={drafts} current={id} onOpen={openDraft} onNew={fresh} onDelete={x => { const list = stored().filter(d => d.id !== x); localStorage.setItem(key, JSON.stringify(list)); setDrafts(list); if (x === id) fresh() }} />
-  const page = body => <div className="app">{side}<div className="content">{body}</div></div>
+  const panel = view === 'build' && (busy || msg) && <BuildPanel log={log} busy={busy} />
+  const side = <Side db={db} session={session} google={google} drafts={drafts} current={id} onOpen={openDraft} onNew={fresh} onDelete={x => { const list = stored().filter(d => d.id !== x); localStorage.setItem(key, JSON.stringify(list)); setDrafts(list); if (x === id) fresh() }} />
+  const page = body => <div className="app">{side}<div className="content">{body}</div>{panel}</div>
   if (view === 'build' && need2fa) return page(<Mfa onDone={finish} />)
   if (view === 'build' && !busy && !msg && ai) return page(<Survey key={id} steps={steps} onDone={finish} />)
   if (view === 'build') return page(<main className="survey">
     <h2>{busy ? 'KadeLink agents are working' : 'Build paused'}</h2>
-    {busy && <Building />}<p aria-live="polite">{log.at(-1)}</p><p role="status">{msg}</p>
+    {busy && <Building />}<p role="status">{msg}</p>
     {!busy && msg && <button autoFocus onClick={ai ? finish : read}>Try again</button>} {!busy && <button className="plain" onClick={() => go('edit')}>Back</button>}</main>)
   return page(<main className="home">
     <div className="top"><img className="logo" src="/logo.png" alt="KadeLink" />

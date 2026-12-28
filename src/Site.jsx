@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react'
+import ShopNav, { PAGES } from './ShopNav.jsx'
 import './shop.css'
 import AgentPage from './AgentPage.jsx'
 export const SECTIONS = ['menu', 'about', 'faq', 'contact']
 
 export function ShopView({ db, shop, design = shop.design || {}, preview }) {
   const [lang, setLang] = useState('en'), [cart, setCart] = useState({}), [who, setWho] = useState({ name: '', phone: '', note: '' }), [err, setErr] = useState('')
+  const multi = shop.page?.html?.includes('data-page'), path = () => PAGES.find(([k]) => k === location.pathname.split('/')[3])?.[0] || 'home'
+  const [at, setAt] = useState(() => preview ? 'home' : path())
+  const goPage = k => { if (!preview) history.pushState({}, '', `/s/${shop.slug}${k === 'home' ? '' : '/' + k}`); setAt(k); scrollTo(0, 0) }
+  useEffect(() => { const back = () => setAt(path()); addEventListener('popstate', back); return () => removeEventListener('popstate', back) }, [])
   const b = shop.brief || {}, t = (k, fallback) => (lang === 'en' && design[k]) || fallback
   const items = [...shop.items].filter(x => x.available).sort((a, z) => a.id - z.id)
   const picked = items.filter(x => cart[x.id] > 0), total = picked.reduce((s, x) => s + x.price * cart[x.id], 0)
@@ -38,8 +43,10 @@ export function ShopView({ db, shop, design = shop.design || {}, preview }) {
   const cartBox = total > 0 && <aside className="cart" data-enter>{['name', 'phone', 'note'].map(k => <input key={k} aria-label={k} placeholder={k === 'name' ? 'Your name' : `Your ${k} (optional)`} value={who[k]} onChange={e => setWho({ ...who, [k]: e.target.value })} />)}
       <p role="alert">{err}</p><button className="cta" data-go onClick={order}>Send order on WhatsApp, Rs. {total}</button></aside>
   if (shop.page?.html) return <div lang={lang}>
-    <p className="langs">{[['en', 'EN'], ['si', 'සිං'], ['ta', 'த']].map(([k, l]) => <button key={k} className="plain" aria-pressed={lang === k} onClick={() => setLang(k)}>{l}</button>)}</p>
-    <AgentPage page={shop.page} lang={lang}>{parts.menu.props.children[2]}{cartBox}{parts.contact}</AgentPage></div>
+    <ShopNav logo={design.logo} name={design.title || shop.name} at={multi && at} go={goPage} lang={lang} setLang={setLang} />
+    <AgentPage page={shop.page} lang={lang} at={multi && at} go={goPage}
+      slots={{ menu: <>{parts.menu.props.children[2]}{cartBox}</>, contact: parts.contact,
+        gallery: design.gallery?.length > 0 && <div className="gallery">{design.gallery.map(u => <img key={u} src={u} alt="" loading="lazy" />)}</div> }} /></div>
   return <div className={`site k-${b.style || 'board'} c-${b.theme || 'sunset'}${preview ? ' preview' : ''}`} lang={lang}>
     <header className="top">
       {shop.video ? <video src={shop.video} autoPlay muted loop playsInline /> : design.hero && <img src={design.hero} alt="" />}

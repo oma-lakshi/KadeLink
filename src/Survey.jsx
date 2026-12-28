@@ -29,6 +29,12 @@ function Bucket({ level }) {
   }, [])
   return <canvas ref={ref} width="300" height="300" role="img" aria-label={`Survey ${Math.round(level * 100)}% done`} />
 }
+function Files({ q }) {
+  const [urls, setUrls] = useState([])
+  useEffect(() => { let on = true; Promise.all(q.files.map(f => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(f) }))).then(u => on && setUrls(u)); return () => { on = false } }, [q.files])
+  return <><input type="file" aria-label={q.q} accept="image/jpeg,image/png,image/webp" multiple={q.many} onChange={e => q.setFiles([...e.target.files].slice(0, q.many ? 6 : 1))} />
+    <div className="thumbs">{urls.map((u, i) => <img key={i} className="thumb" src={u} alt="" />)}</div></>
+}
 export default function Survey({ steps, onDone }) {
   const [n, setN] = useState(0), [err, setErr] = useState(''), q = steps[n]
   const go = i => { setErr(''); setN(i) }
@@ -36,7 +42,9 @@ export default function Survey({ steps, onDone }) {
   return <main className="survey"><Bucket level={n / steps.length} /><b>{Math.round(n / steps.length * 100)}%</b>
     {q ? <div key={n} data-enter><h2>{q.q}</h2>
       {q.options?.map(([v, l]) => <button key={v} className="plain" aria-pressed={q.value === v} onClick={() => { q.set(v); go(n + 1) }}>{l}</button>)}
-      <input autoFocus aria-label={q.q} placeholder={q.options?.length ? 'Or type, then press Enter' : 'Type, then press Enter'} value={q.value} onChange={e => q.set(e.target.value)} />
-      <p role="alert">{err}</p>{n > 0 && <button className="plain" onClick={() => go(n - 1)}>Back</button>} <button data-go onClick={next}>Next</button></div>
+      {q.files ? <Files q={q} />
+        : q.long ? <textarea autoFocus rows="4" maxLength="600" aria-label={q.q} placeholder={q.hint || 'Type here'} value={q.value} onChange={e => q.set(e.target.value)} />
+        : <input autoFocus aria-label={q.q} placeholder={q.options?.length ? 'Or type, then press Enter' : 'Type, then press Enter'} value={q.value} onChange={e => q.set(e.target.value)} />}
+      <p role="alert">{err}</p>{n > 0 && <button className="plain" onClick={() => go(n - 1)}>Back</button>} {q.skip && <button className="plain" onClick={() => go(n + 1)}>Skip</button>} <button data-go onClick={next}>Next</button></div>
     : <div><h2>Bucket full!</h2><button autoFocus onClick={onDone}>Build and publish my website</button> <button className="plain" onClick={() => go(n - 1)}>Back</button></div>}</main>
 }

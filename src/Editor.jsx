@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ShopView, SECTIONS } from './Site.jsx'
+import Hold from './Hold.jsx'
 import { uploadPhoto } from './Products.jsx'
 const TEXT = [['title', 'Shop name shown on the page'], ['tagline', 'Big headline'], ['button', 'Button text'], ['menuTitle', 'Menu heading'], ['aboutTitle', 'About heading'], ['about', 'About text'], ['contactTitle', 'Contact heading']]
 export default function Editor({ db, uid, shop, save, setMsg }) {
@@ -10,14 +11,14 @@ export default function Editor({ db, uid, shop, save, setMsg }) {
   const store = v => save(db.from('shops').update({ design: v }).eq('id', shop.id))
   const photo = k => async e => { const f = e.target.files[0]; if (!f) return; setMsg('Uploading…'); try { set(k, await uploadPhoto(db, uid, f)); setMsg('Photo added. Press Save changes.') } catch { setMsg('Could not upload that photo.') } }
   return <>
-    {[['hero', 'Top photo'], ['aboutImage', 'About photo']].map(([k, l]) => <label className="f" key={k}>{l}<input type="file" accept="image/*" onChange={photo(k)} />
-      {d[k] && <button className="plain" onClick={() => set(k, undefined)}>Remove</button>}</label>)}
+    {[['logo', 'Shop logo'], ['hero', 'Top photo'], ['aboutImage', 'About photo']].map(([k, l]) => <label className="f" key={k}>{l}<input type="file" accept="image/*" onChange={photo(k)} />
+      {d[k] && <button className="plain danger" onClick={() => set(k, undefined)}>Remove</button>}</label>)}
     {TEXT.map(([k, l]) => <label className="f" key={k}>{l}<input maxLength={k === 'about' ? 500 : 90} value={d[k] || ''} onChange={e => set(k, e.target.value)} /></label>)}
     <h2>Section order</h2><small>Drag a row, or use the arrows on a phone.</small>
     {order.map((k, i) => <div className="sec" key={k} draggable onDragStart={e => { e.dataTransfer.setData('text', k); setDrag(k) }} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); move(drag, i) }}>
       <b>{k}</b><span><button className="plain" aria-label={`${k} up`} onClick={() => move(k, i - 1)}>↑</button><button className="plain" aria-label={`${k} down`} onClick={() => move(k, i + 1)}>↓</button></span></div>)}
     <button onClick={() => store(d)}>Save changes</button>{' '}
-    <button className="plain" onClick={() => { if (confirm('Reset all text, photos and section order to the original?')) { setD({}); store({}) } }}>Reset</button>
+    <Hold onDone={() => { const keep = { logo: d.logo, gallery: d.gallery }; setD(keep); store(keep) }}>Reset text and photos</Hold>
     <h2>Preview</h2><ShopView db={db} shop={shop} design={d} preview />
   </>
 }

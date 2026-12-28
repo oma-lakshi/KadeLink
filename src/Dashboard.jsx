@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import Products from './Products.jsx'
 import Editor from './Editor.jsx'
+import Hold from './Hold.jsx'
 import { uploadPhoto } from './Products.jsx'
 import { download } from './export.js'
 const STATUS = ['new', 'confirmed', 'shipped', 'completed', 'cancelled']
@@ -32,7 +33,7 @@ export default function Dashboard({ db, session, slug, Mfa }) {
 
   const save = async q => { const { error } = await q; setMsg(error ? 'Could not save. Try again.' : 'Saved.'); load() }
   const patch = (t, id, v) => save(db.from(t).update(v).eq('id', id))
-  const chips = (list, on, pick) => <div>{list.map(v => <button key={v} className="plain" aria-pressed={on === v} onClick={() => pick(v)}>{v}</button>)}</div>
+  const chips = (list, on, pick) => <div>{list.map(v => <button key={v} className="plain" aria-pressed={on === v} data-cancel={v === 'cancelled' || undefined} onClick={() => pick(v)}>{v}</button>)}</div>
   const found = orders.find(o => paste.toUpperCase().includes('#' + ref(o)))
   async function upload(e) {
     const f = e.target.files[0]; if (!f) return
@@ -63,7 +64,7 @@ export default function Dashboard({ db, session, slug, Mfa }) {
     {tab === 'products' && <><h2>Add a new product</h2><Products db={db} uid={session.user.id} shop={shop} save={save} setMsg={setMsg} /><h2>Your products</h2>{shop.items.map(x => <fieldset key={x.id}>{x.en}
       <input type="number" aria-label={`price of ${x.en}`} defaultValue={x.price} onBlur={e => +e.target.value !== +x.price && patch('items', x.id, { price: e.target.value })} />
       <button className="plain" onClick={() => patch('items', x.id, { available: !x.available })}>{x.available ? 'Mark sold out' : 'Back in stock'}</button>
-      <button className="plain" onClick={() => confirm(`Delete ${x.en}?`) && save(db.from('items').delete().eq('id', x.id))}>Delete</button>
+      <Hold onDone={() => save(db.from('items').delete().eq('id', x.id))}>Delete</Hold>
       <label className="plain">{x.image ? 'Change photo' : 'Add photo'}<input type="file" accept="image/*" hidden onChange={async e => { const f = e.target.files[0]; if (!f) return; try { patch('items', x.id, { image: await uploadPhoto(db, session.user.id, f) }) } catch { setMsg('Could not upload that photo.') } }} /></label>
       {x.image && <img src={x.image} alt="" width="90" />}</fieldset>)}</>}
     {tab === 'design' && <Editor db={db} uid={session.user.id} shop={shop} save={save} setMsg={setMsg} />}

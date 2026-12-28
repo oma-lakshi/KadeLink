@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Hold from './Hold.jsx'
 export const STYLES = ['board', 'paper', 'night', 'tiles'], THEMES = ['sunset', 'ocean', 'leaf', 'berry']
 
 export function Side({ db, session, google, drafts, current, onOpen, onNew, onDelete, progress }) {
@@ -7,14 +8,16 @@ export function Side({ db, session, google, drafts, current, onOpen, onNew, onDe
   useEffect(() => { if (uid) db.from('shops').select('name,slug').eq('owner', uid).then(({ data }) => setShops(data || [])) }, [uid, current])
   const match = x => (x || '').toLowerCase().includes(q.toLowerCase())
   const who = session?.user.user_metadata?.full_name || session?.user.email
-  const at = (e, items) => { e.preventDefault(); setMenu({ x: Math.min(e.clientX, innerWidth - 190), y: Math.min(e.clientY, innerHeight - 190), items }) }
-  const draftMenu = d => [['Open', () => onOpen(d)], ['Delete', () => confirm(`Delete “${d.title}” from history?`) && onDelete(d.id)]]
-  const shopMenu = s => [['Dashboard', () => location.href = `/s/${s.slug}/dashboard`], ['View site', () => open_(`/s/${s.slug}`)], ['Copy link', () => navigator.clipboard.writeText(`${location.origin}/s/${s.slug}`)],
-    ['Delete shop', async () => { if (!confirm(`Delete ${s.name}, its products and orders?`)) return
-      const { data } = await db.from('shops').delete().eq('slug', s.slug).select()
-      data?.length ? setGone([...gone, s.slug]) : alert('Could not delete. Open its dashboard, enter your code, then try again.') }]]
+  const at = (e, items) => { e.preventDefault(); setMenu({ x: Math.min(e.clientX, innerWidth - 190), y: Math.min(e.clientY, innerHeight - 320), items }) }
+  const draftMenu = d => [['Open', () => onOpen(d)], ['Delete', () => onDelete(d.id), true]]
+  const copy = path => navigator.clipboard.writeText(location.origin + path).then(() => alert('Link copied.'))
+  const shopMenu = s => [['Dashboard', () => location.href = `/s/${s.slug}/dashboard`], ['View site', () => open_(`/s/${s.slug}`)],
+    ['Copy page link', () => copy(`/s/${s.slug}`)], ['Copy dashboard link', () => copy(`/s/${s.slug}/dashboard`)], ['Copy products page link', () => copy(`/s/${s.slug}/menu`)],
+    ['Show QR code and share', () => location.href = `/s/${s.slug}/dashboard/share`], ['Edit design', () => location.href = `/s/${s.slug}/dashboard/design`],
+    ['Delete shop', async () => { const { data } = await db.from('shops').delete().eq('slug', s.slug).select()
+      data?.length ? setGone(g => [...g, s.slug]) : alert('Could not delete. Open its dashboard, enter your code, then try again.') }, true]]
   const open_ = url => window.open(url, '_blank', 'noopener')
-  return <>{menu && <div className="shade" onClick={() => setMenu()}><div className="ctx" role="menu" style={{ left: menu.x, top: menu.y }}>{menu.items.map(([l, f]) => <button role="menuitem" key={l} className="plain" onClick={f}>{l}</button>)}</div></div>}<button className="plain burger" aria-expanded={open} onClick={() => setOpen(!open)}>☰ Menu</button>
+  return <>{menu && <div className="shade" onClick={() => setMenu()}><div className="ctx" role="menu" style={{ left: menu.x, top: menu.y }}>{menu.items.map(([l, f, risky]) => risky ? <Hold role="menuitem" key={l} onDone={() => { setMenu(); f() }}>{l}</Hold> : <button role="menuitem" key={l} className="plain" onClick={f}>{l}</button>)}</div></div>}<button className="plain burger" aria-expanded={open} onClick={() => setOpen(!open)}>☰ Menu</button>
     <aside className={open ? 'side open' : 'side'}>
       <b>KadeLink</b>
       <button className="plain" onClick={onNew}>＋ New shop</button>
