@@ -32,7 +32,7 @@ const MODULES = ['menu', 'orders', 'instagram', 'hours', 'map']
 
 async function post(url, headers, body) {
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(url.includes('google') ? 150000 : 60000) })
-  if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 1500)}`)
+  if (!r.ok) throw Object.assign(new Error(`${r.status} ${(await r.text()).slice(0, 1500)}`), { wait: +r.headers.get('retry-after') || 0 })
   return r.json()
 }
 // never trust model output: clamp everything before it reaches the page
@@ -67,7 +67,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
     const parts = [{ text: prompt }]
     if (hasImg) parts.push({ inline_data: { mime_type: 'image/jpeg', data: image } })
     if (said) parts.push({ text: said })
-    const r = await post(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { 'x-goog-api-key': env.GEMINI_API_KEY || '' }, { contents: [{ parts }], generationConfig: { responseMimeType: 'application/json' } })
+    const r = await post(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { 'x-goog-api-key': (env.GEMINI_API_KEY || '').replace(/[\s"']/g, '') }, { contents: [{ parts }], generationConfig: { responseMimeType: 'application/json' } })
     return r.candidates[0].content.parts[0].text } })
   const groq = model => ({ model, run: async (prompt, said, hasImg) => {
     const content = [{ type: 'text', text: prompt + '\n' + said }]
@@ -85,10 +85,13 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const dead = new Set()
   const ask = async (who, prompt, said, img, use = models) => {
     for (let round = 0; round < 2; round++) {
+      let wait = 2000
       for (const { model, run } of use.filter(m => !dead.has(m.model))) {
-        try { return JSON.parse(await run(prompt, said, img)) } catch (e) { fails[model] = reason(e.message); why = Object.entries(fails).map(([m, r]) => `${m}: ${r}`).join(' | '); console.log(model, e.message); if (/^(400|401|403|404)|PerDay/.test(e.message) || /^429[\s\S]*PerDay/.test(e.message)) dead.add(model); send({ step: `${who}: busy, switching to a backup` }) }
+        try { return JSON.parse(await run(prompt, said, img)) } catch (e) { if (e.message.startsWith('429') && !/PerDay|per day/i.test(e.message)) wait = Math.min((e.wait || 30) * 1000, 60000); fails[model] = reason(e.message); why = Object.entries(fails).map(([m, r]) => `${m}: ${r}`).join(' | '); console.log(model, e.message); if (/^(400|401|403|404)|PerDay/.test(e.message) || /^429[\s\S]*PerDay/.test(e.message)) dead.add(model); send({ step: `${who}: busy, switching to a backup` }) }
       }
-      if (!round) await new Promise(ok => setTimeout(ok, 2000))
+      if (round || use.every(m => dead.has(m.model))) break
+      if (wait > 2000) send({ step: `${who}: rate limit, retrying in ${Math.ceil(wait / 1000)}s` })
+      await new Promise(ok => setTimeout(ok, wait))
     }
   }
   const work = (async () => {
