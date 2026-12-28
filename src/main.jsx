@@ -99,7 +99,7 @@ function Create({ session }) {
       const d = made.current ||= await call({ build: { name: shop.name, hours: shop.hours, address: shop.address, goal: shop.objective, story: { ...story, how: undefined }, hasLogo: !!logo.length, photoCount: shots.length, idea, answers, ref: look.ref, photo: ai.seen, items: items.map(i => [i.en, i.price]) } })
       const slug = (shop.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'kade') + '-' + Math.random().toString(36).slice(2, 6)
       const up = f => uploadPhoto(db, session.user.id, f)
-      const design = { ...(logo[0] && { logo: await up(logo[0]) }), gallery: await Promise.all(shots.slice(0, 6).map(up)), ...(story.how && { story: story.how.slice(0, 500) }) }
+      const design = { ...(logo[0] && { logo: await up(logo[0]) }), gallery: await Promise.all(shots.slice(0, 6).map(up)), cats: Object.fromEntries(items.filter(i => i.cat).map(i => [i.en, i.cat])), links: (story.links || '').split(/\s+/).filter(Boolean).map(u => u.replace(/^(https?:\/\/)?/, 'https://')).filter(u => u.includes('.')).slice(0, 6), ...(story.how && { story: story.how.slice(0, 500) }) }
       const row = { design, ...shop, name: shop.name.trim(), whatsapp: num(shop.whatsapp), slug, modules: ['menu', 'orders'], instagram: shop.instagram.replace(/^@|.*instagram\.com\//, '').replace(/\/.*/, '') || null, brief: { tagline: d.tagline }, page: d.page }
       const { data, error } = await db.from('shops').insert(row).select().single()
       if (error) throw new Error(error.message)
@@ -122,8 +122,9 @@ function Create({ session }) {
     tell('special', 'What makes your shop different?', { long: true }),
     field('whatsapp', 'WhatsApp number for orders?', { check: v => /^94\d{9}$/.test(num(v)), error: 'Use a number like 077 123 4567.' }),
     field('hours', 'Opening hours? (optional)'),
-    field('address', 'Where is the shop? (optional)'),
+    field('address', 'Where is the shop? Add your Google Maps link too if you like (optional)'),
     field('instagram', 'Instagram name? (optional)'),
+    tell('links', 'Any other pages to link? (optional)', { long: true, hint: 'Paste links, one per line: Facebook, TikTok, YouTube…' }),
     field('email', 'Contact email? (optional)', { check: v => !v || /^[^@ ]+@[^@ ]+\.[^@ ]+$/.test(v), error: 'Check the email, or clear it.' }),
     { q: 'What feel do you want?', value: look.ref || '', set: v => setLook({ ref: v }), options: [['cosy', 'Calm and friendly'], ['bold', 'Bold and energetic'], ['classic', 'Elegant cafe'], ['', 'Surprise me']] },
     tell('extra', 'What else should your website have?', { long: true, hint: 'For example: a festival offers section, big photos, a playful style' })

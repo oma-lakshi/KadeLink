@@ -1,9 +1,9 @@
 const PROMPT = `Do not ask about products or prices; the owner adds them later. Ask for a contact email (topic email) only if the goal needs it, such as bookings, quotes or bulk orders.
 The image may be a handwritten price list, a hand-drawn website sketch with arrows and notes, or both. Sinhala, Tamil or English.
-Return JSON: {"shopName":null,"items":[{"en":"","si":"","ta":"","price":0}],"modules":[],"notes":[],"questions":[],"hours":null,"address":null,"goal":null,"email":null,"tagline":{"en":"","si":"","ta":""},"theme":"sunset","style":"board"}.
+Return JSON: {"shopName":null,"items":[{"en":"","si":"","ta":"","price":0,"cat":""}],"modules":[],"notes":[],"questions":[],"hours":null,"address":null,"goal":null,"email":null,"tagline":{"en":"","si":"","ta":""},"theme":"sunset","style":"board"}.
 tagline: one warm line about this shop in each language. theme: "sunset", "ocean", "leaf" or "berry", whichever suits it.
 The owner may send a typed description in place of a photo; list only items and prices they actually gave.
-items: translate each name into all three languages; price in rupees, null if unreadable, never guess.
+items: translate each name into all three languages; price in rupees, null if unreadable, never guess. If one dish has several sizes, return one item per size named like "Chicken Kottu (Large)". cat: a short English filter group (e.g. Kottu, Rice, Drinks), 2 to 6 groups across the whole list.
 modules: only from ["menu","orders","instagram","hours","map"], chosen by what the sketch asks for.
 notes: sketched buttons or flows we cannot build, in plain words.
 questions: up to 4 objects {"topic":"name|goods|prices|goal|email|hours|address|look","q":"","options":[]}, one per topic, never a topic listed as already asked, written in English (q and options), for anything still missing or vague (shop name, what is sold, prices, goal of the page, hours, address, look and mood). options: 2 to 4 short tappable answers, or [] when only the owner can know. Return [] only when nothing important is missing. Never ask again what the owner already answered. Never invent details.
@@ -50,7 +50,7 @@ const clean = d => ({
       tagline: { en: s(d.tagline?.en, 120), si: s(d.tagline?.si, 120), ta: s(d.tagline?.ta, 120) },
       theme: ['sunset', 'ocean', 'leaf', 'berry'].includes(d.theme) ? d.theme : 'sunset',
       shopName: s(d.shopName, 60) || null, hours: s(d.hours, 100), address: s(d.address, 200), goal: s(d.goal, 200), email: s(d.email, 120),
-      items: (Array.isArray(d.items) ? d.items : []).slice(0, 80).map(i => ({ en: s(i.en, 80), si: s(i.si, 80), ta: s(i.ta, 80),
+      items: (Array.isArray(d.items) ? d.items : []).slice(0, 80).map(i => ({ cat: s(i.cat, 24), en: s(i.en, 80), si: s(i.si, 80), ta: s(i.ta, 80),
         price: Number.isFinite(+i.price) && i.price !== null && +i.price >= 0 && +i.price <= 1e7 ? +i.price : null })),
       modules: (Array.isArray(d.modules) ? d.modules : []).filter(m => MODULES.includes(m)),
       notes: (Array.isArray(d.notes) ? d.notes : []).slice(0, 6).map(n => s(n, 120)).filter(Boolean),

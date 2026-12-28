@@ -13,7 +13,7 @@ function copy(from, to) {
     }
   }
 }
-const BASE = '.flip img{filter:invert(1) hue-rotate(180deg)}.page{min-height:100%}[data-lang=en] :is(.l-si,.l-ta),[data-lang=si] :is(.l-en,.l-ta),[data-lang=ta] :is(.l-en,.l-si){display:none!important}'
+const BASE = '.flip img{filter:invert(1) hue-rotate(180deg)}.page{min-height:100%}[data-lang=en] :is(.l-si,.l-ta),[data-lang=si] :is(.l-en,.l-ta),[data-lang=ta] :is(.l-en,.l-si){display:none!important}.find{display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 1.5rem}.find input{flex:1 1 100%;min-width:0;box-sizing:border-box;font:inherit;padding:.8rem 1.2rem;border-radius:2rem;border:2px solid currentColor;background:transparent;color:inherit}.find button{font:inherit;padding:.4rem 1rem;border-radius:2rem;border:2px solid currentColor;background:transparent;color:inherit;cursor:pointer;opacity:.65}.find button[aria-pressed=true]{opacity:1;font-weight:800;border-width:3px}'
 // last line of defence: any text too close to its background is repainted black or white
 const rgb = v => [...(v || '').matchAll(/rgba?\(([^)]+)\)/g)].map(m => m[1].split(/[ ,/]+/).map(Number)).filter(c => !(c[3] < .5))
 const lum = c => c.slice(0, 3).map(v => (v /= 255) <= .04 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((n, v, i) => n + v * [.2126, .7152, .0722][i], 0)

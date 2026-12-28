@@ -1,0 +1,67 @@
+import { useState } from 'react'
+import { createPortal } from 'react-dom'
+const SIZE = /[\s\-–]*[([]?(?<![\p{L}])(extra large|large|medium|small|regular|full|half|big|xl|l|m|s|ලොකු|මධ්‍යම|කුඩා|පොඩි|பெரிய|நடுத்தர|சிறிய)(?![\p{L}\p{M}])[)\]]?/iu
+const strip = v => (v || '').replace(SIZE, '').trim()
+
+function group(items, lang, cats) {
+  const map = new Map()
+  for (const x of items) { const k = strip(x.en).toLowerCase() || x.en; map.set(k, [...(map.get(k) || []), x]) }
+  const list = [...map].map(([key, v]) => {
+    v.sort((a, z) => a.price - z.price)
+    const many = v.length > 1, f = v[0], name = many ? strip(f[lang] || f.en) : f[lang] || f.en
+    return { key, name, v, image: v.find(x => x.image)?.image, text: v.map(x => `${x.en} ${x.si} ${x.ta}`).join(' ').toLowerCase(), cat: cats?.[f.en], last: strip(f.en).split(' ').pop() }
+  })
+  // no AI category (older shop, or product added later): group by a shared last word, e.g. "Kottu"
+  for (const g of list) g.cat ||= list.filter(o => o.last.toLowerCase() === g.last.toLowerCase()).length > 1 ? g.last : ''
+  return list
+}
+
+export default function Menu({ db, shop, items, lang, cats, preview }) {
+  const [find, setFind] = useState(''), [cat, setCat] = useState(''), [pick, setPick] = useState(), [cart, setCart] = useState([]), [open, setOpen] = useState(false)
+  const [who, setWho] = useState({ name: '', note: '' }), [err, setErr] = useState('')
+  const all = group(items, lang, cats), chips = [...new Set(all.map(g => g.cat).filter(Boolean))]
+  const shown = all.filter(g => (!cat || g.cat === cat) && g.text.includes(find.trim().toLowerCase()))
+  const size = x => x.en.match(SIZE)?.[1] || 'Regular'
+  const count = cart.reduce((s, l) => s + l.qty, 0), total = cart.reduce((s, l) => s + l.qty * l.price, 0)
+  const addLine = () => {
+    const x = pick.v.find(i => i.id === pick.id)
+    if (cart.length >= 40) return setPick()
+    setCart([...cart, { id: x.id, en: x.en, price: x.price, qty: pick.qty, note: pick.note.trim() }]); setPick()
+  }
+  async function order() {
+    if (preview) return setErr('Ordering is off in the preview.')
+    if (!who.name.trim()) return setErr('Add your name.')
+    const note = [...cart.filter(l => l.note).map(l => `${l.en}: ${l.note}`), who.note].filter(Boolean).join('; ')
+    const { data: id, error } = await db.rpc('place_order', { p_shop: shop.id, p_customer: who.name, p_phone: '', p_note: note.slice(0, 300), p_lines: cart.map(l => ({ id: l.id, qty: l.qty })) })
+    if (error) return setErr('Could not send the order. Try again in a minute.')
+    const text = `Order #${id.slice(0, 4).toUpperCase()} for ${shop.name}\nName: ${who.name}\n${cart.map(l => `${l.qty} x ${l.en}${l.note ? ` (${l.note})` : ''}`).join('\n')}\nTotal Rs. ${total}${who.note ? '\nNote: ' + who.note : ''}`
+    location.href = `https://wa.me/${shop.whatsapp}?text=${encodeURIComponent(text)}`
+  }
+  return <>
+    {items.length > 0 && <div className="find"><input type="search" aria-label="Search products" placeholder="Search products" value={find} onChange={e => setFind(e.target.value)} />
+      {chips.length > 1 && ['', ...chips].map(c => <button key={c} aria-pressed={cat === c} onClick={() => setCat(c)}>{c || 'All'}</button>)}</div>}
+    {!shown.length && <p>{items.length ? 'Nothing matches. Try another word.' : 'Products are coming soon.'}</p>}
+    <div className="cards">{shown.map(g => <article key={g.key}>
+      <div className="pic">{g.image ? <img src={g.image} alt="" loading="lazy" /> : <span>{g.name[0]}</span>}</div>
+      <h3>{g.name}</h3><div className="buy"><b>{g.v.length > 1 ? 'From ' : ''}Rs. {g.v[0].price}</b>
+        <button className="plain add" onClick={() => setPick({ ...g, id: g.v[0].id, qty: 1, note: '' })}>Add</button></div></article>)}</div>
+    {createPortal(<div className="kl">
+      {count > 0 && !open && !pick && <aside className="kl-float">
+        <ul>{cart.map((l, i) => <li key={i}><span>{l.qty} x {l.en}{l.note && <small>{l.note}</small>}</span><button aria-label={`Remove ${l.en}`} onClick={() => setCart(cart.filter((_, n) => n !== i))}>×</button></li>)}</ul>
+        <button className="kl-go" onClick={() => setOpen(true)}>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M2 3h3l3 12h10l3-8H6M9 20h.01M17 20h.01" strokeLinecap="round" /></svg>
+          <b>{count}</b><span>Place Order · Rs. {total}</span></button></aside>}
+      {(pick || (open && count > 0)) && <div className="kl-back" onClick={e => e.target === e.currentTarget && (setPick(), setOpen(false))}><div className="kl-sheet" role="dialog" aria-modal="true">
+        {pick ? <><h3>{pick.name}</h3>
+          {pick.v.length > 1 && pick.v.map(x => <label key={x.id}><input type="radio" name="size" checked={pick.id === x.id} onChange={() => setPick({ ...pick, id: x.id })} /> {size(x)}, Rs. {x.price}</label>)}
+          <input placeholder="Extra notes (e.g. less spicy)" maxLength="60" value={pick.note} onChange={e => setPick({ ...pick, note: e.target.value })} />
+          <p>Quantity <button aria-label="less" onClick={() => setPick({ ...pick, qty: Math.max(1, pick.qty - 1) })}>−</button> {pick.qty} <button aria-label="more" onClick={() => setPick({ ...pick, qty: Math.min(50, pick.qty + 1) })}>+</button></p>
+          <button className="kl-go" onClick={addLine}>Add to cart</button></>
+        : <><h3>Your order, Rs. {total}</h3>
+          <input placeholder="Your name" maxLength="60" value={who.name} onChange={e => setWho({ ...who, name: e.target.value })} />
+          <input placeholder="Note for the shop (optional)" maxLength="120" value={who.note} onChange={e => setWho({ ...who, note: e.target.value })} />
+          <p role="alert">{err}</p><button className="kl-go" onClick={order}>Send order on WhatsApp</button></>}
+        <button onClick={() => { setPick(); setOpen(false) }}>Close</button></div></div>}
+    </div>, document.body)}
+  </>
+}

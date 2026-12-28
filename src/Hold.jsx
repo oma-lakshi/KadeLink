@@ -16,5 +16,5 @@ export default function Hold({ children, onDone, ...p }) {
   return <button type="button" {...p} className={`plain hold ${state}`} title="Press and hold"
     onPointerDown={start} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}
     onKeyDown={e => { if (key(e)) { e.preventDefault(); if (!e.repeat) start(e) } }} onKeyUp={e => key(e) && stop()}
-    onClick={e => e.stopPropagation()} onContextMenu={e => e.preventDefault()}><span>{children} (hold)</span></button>
+    onClick={e => e.stopPropagation()} onContextMenu={e => e.preventDefault()}><span>{children}<small>Hold</small></span></button>
 }
