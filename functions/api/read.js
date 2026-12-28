@@ -19,7 +19,7 @@ const BUILDER = `You are the web designer and developer. Design a complete, orig
 html: body content only. No script, img, form, nav, style tags or style attributes. The app already draws the top menu bar, logo and language buttons, so never draw your own.
 Exactly four top-level wrappers: <div data-page="home">, <div data-page="menu">, <div data-page="about">, <div data-page="contact">. The app shows one at a time.
 The app draws a photo hero (shop name, tagline, button) above home, the owner's origin story near the end, and the contact details and logo at the bottom. Never add your own versions of these and use no h1 on home. If photoCount is 0, start home with your own hero instead.
-home: rich and full, at least four sections: since-when, what customers love, what makes it different, an empty <div data-gallery></div> if photoCount > 0, and a closing call to action. No product list here.
+home: rich and full, at least four sections: since-when, what customers love, what makes it different, an empty <div data-gallery></div> if photoCount > 0, and a closing call to action. No product list here. Keep it symmetrical: centred headings, no lone card in a multi-column grid, no empty picture boxes or arrow buttons.
 menu: a short heading and exactly one empty <div data-menu></div>. about: the story in detail. contact: a heading and one empty <div data-contact></div>.
 Use SHOP.story, answers and hours. Follow SHOP.story.extra as the owner's design wishes. Leave out anything not given. Never invent prices, years, awards or claims.
 Write visible text three times, in elements with class l-en, l-si, l-ta. Links only to #home, #menu, #about, #contact.
@@ -104,7 +104,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const work = (async () => {
     if (build) {
       send({ step: 'Design agent: designing and coding your website (can take 2 minutes)' })
-      const ref = REFS[build.ref] || Object.values(REFS)[Math.floor(Math.random() * 3)]
+      const ref = REFS[build.ref] || 'pick whichever suits this business best: ' + Object.values(REFS).join(' OR ')
       // design is Gemini only: the backup model is kept for reading, not for building
       const w = await ask('Design agent', FACTS + '\n' + BUILDER + '\nSTYLE REFERENCE: ' + ref, 'SHOP: ' + JSON.stringify(build).slice(0, 8000), false, [big, lite])
       if (typeof w?.html !== 'string' || !w.html.includes('data-menu') || !w.html.includes('data-page')) send({ error: `The design agent failed. ${why}` })

@@ -126,7 +126,6 @@ function Create({ session }) {
     field('instagram', 'Instagram name? (optional)'),
     tell('links', 'Any other pages to link? (optional)', { long: true, hint: 'Paste links, one per line: Facebook, TikTok, YouTube…' }),
     field('email', 'Contact email? (optional)', { check: v => !v || /^[^@ ]+@[^@ ]+\.[^@ ]+$/.test(v), error: 'Check the email, or clear it.' }),
-    { q: 'What feel do you want?', value: look.ref || '', set: v => setLook({ ref: v }), options: [['cosy', 'Calm and friendly'], ['bold', 'Bold and energetic'], ['classic', 'Elegant cafe'], ['', 'Surprise me']] },
     tell('extra', 'What else should your website have?', { long: true, hint: 'For example: a festival offers section, big photos, a playful style' })
   ]
   const panel = view === 'build' && (busy || msg) && <BuildPanel log={log} busy={busy} />
@@ -142,14 +141,14 @@ function Create({ session }) {
     <div className="top"><img className="logo" src="/logo.png" alt="KadeLink" />
     <h1>Your shop, online by tonight.</h1>
     <p>Describe your shop, or paste or upload a photo of your menu. KadeLink’s agents build the rest.</p>
-    <div className="pad">
-      <textarea rows="3" aria-label="Describe your shop" placeholder="Type here, or paste a photo (Ctrl+V). Enter to build." value={idea} onChange={e => { setIdea(e.target.value); sessionStorage.setItem('idea', e.target.value) }}
+    {photo && <p><img src={`data:image/jpeg;base64,${photo}`} alt="Attached" width="140" /> <button className="plain" onClick={() => setPhoto('')}>Remove</button></p>}
+    <div className="ask">
+      {session && <label className="button" title="Add a photo">＋<input type="file" aria-label="Add a photo" accept="image/*" hidden onChange={e => { const f = e.target.files[0]; e.target.value = ''; if (f) attach(f) }} /></label>}
+      <textarea rows="1" aria-label="Describe your shop" placeholder="Add a photo to extract information" value={idea} onChange={e => { setIdea(e.target.value); sessionStorage.setItem('idea', e.target.value) }}
+        ref={el => { if (el) { el.style.height = '0'; el.style.height = Math.min(el.scrollHeight, 220) + 'px' } }}
         onPaste={e => { const f = [...e.clipboardData.files].find(x => x.type.startsWith('image/')); if (f) { e.preventDefault(); attach(f) } }}
         onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); read() } }} />
-      {photo && <p><img src={`data:image/jpeg;base64,${photo}`} alt="Attached" width="140" /> <button className="plain" onClick={() => setPhoto('')}>Remove</button></p>}
-      {session === undefined ? null : !session ? <button onClick={google}>Sign in with Google to build</button>
-        : <><label className="button">Add a photo<input type="file" accept="image/*" hidden onChange={e => { const f = e.target.files[0]; e.target.value = ''; if (f) attach(f) }} /></label>{' '}
-          <button onClick={read} disabled={busy || !(idea.trim() || photo)}>Build my shop</button></>}
+      {session === undefined ? null : !session ? <button onClick={google}>Sign in to build</button> : <button onClick={read} disabled={busy || !(idea.trim() || photo)}>Build</button>}
     </div></div>
     <p role="status">{msg}</p>
     <Landing onExample={t => { setIdea(t); scrollTo({ top: 0, behavior: 'smooth' }) }} />

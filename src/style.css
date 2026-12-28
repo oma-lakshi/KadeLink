@@ -15,9 +15,8 @@ input:focus{outline:0;border-bottom-color:var(--ink)}
 input::placeholder{color:#10231b66}
 .f{display:block;margin-top:1.5rem;font-weight:700;font-size:.95rem}
 button,.button{font:inherit;font-weight:800;color:var(--ink);background:none;border:0;padding:0;cursor:pointer;text-decoration:none}
-button:not(.plain):not(.step),.button{display:inline-block;margin-top:1.4rem;padding:.95rem 1.9rem;background:var(--paint);
-  border-radius:58% 42% 55% 45%/52% 60% 40% 48%;transform:rotate(-1.2deg);transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
-button:not(.plain):not(.step):hover,.button:hover{transform:rotate(1deg) scale(1.06)}
+button:not(.plain):not(.step):where(:not(.kl *)),.button{display:inline-block;margin-top:1.4rem;padding:.8rem 1.6rem;background:linear-gradient(#ffd25a,#f2b820);color:#1a1606;border-radius:.8rem;box-shadow:0 1px 0 #fff8 inset,0 6px 16px #0003;transition:transform .15s,filter .15s}
+button:not(.plain):not(.step):where(:not(.kl *)):hover,.button:hover{transform:translateY(-1px);filter:brightness(1.06)}
 button:disabled{opacity:.5}
 .plain{text-decoration:underline;text-decoration-color:#10231b40;text-underline-offset:.25em;margin-right:1rem}
 .plain[aria-pressed=true]{text-decoration:underline wavy var(--red);text-decoration-thickness:1.5px}
@@ -121,3 +120,8 @@ main.board.s-night{max-width:none;padding-inline:max(1.5rem,calc(50% - 26rem))}
 @media (prefers-reduced-motion:reduce){.kade .menu text{opacity:1}.kade .shutter{transform:scaleY(.05)}}
 .progress ol{list-style:none;padding:0;margin:.5rem 0}.progress li{padding:.3rem 0;opacity:.45}.progress li::before{content:"○ "}.progress .done,.progress .now,.progress .stop{opacity:1}.progress .done::before{content:"✓ "}.progress .now{color:#f2c230}.progress .now::before{content:"● "}.progress .stop::before{content:"✕ "}
 @media(max-width:760px){.side:has(.progress):not(.open){display:flex}.side:has(.progress):not(.open)>:not(.progress){display:none}}
+
+.survey button.plain{border:1px solid #8886;border-radius:2rem;padding:.55rem 1.1rem;text-decoration:none}.survey button[aria-pressed=true]{border-color:#f2c230}
+.ask{display:flex;align-items:flex-end;gap:.5rem;max-width:40rem;margin:1.5rem auto 0;padding:.4rem;background:#fff;color:#10231b;border:1px solid #10231b26;border-radius:1.8rem;box-shadow:0 12px 30px #0003}
+.ask textarea{flex:1;min-width:0;resize:none;line-height:1.5rem;padding:.55rem .3rem;color:#10231b;outline:0}.ask:focus-within{border-color:#f2b820}
+.ask .button,.ask button:not(.plain){margin:0;flex:none;border-radius:2rem;padding:.55rem 1.1rem;box-shadow:none;line-height:1.5rem}.ask .button{background:#10231b12;cursor:pointer}

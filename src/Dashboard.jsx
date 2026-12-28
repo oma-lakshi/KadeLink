@@ -26,7 +26,7 @@ export default function Dashboard({ db, session, slug, Mfa }) {
     const ev = ['pointerdown', 'keydown']; ev.forEach(e => addEventListener(e, reset)); reset()
     return () => { clearTimeout(t); ev.forEach(e => removeEventListener(e, reset)) } }, [])
   const [qr, setQr] = useState('')
-  useEffect(() => { QRCode.toDataURL(`${location.origin}/s/${slug}`, { width: 480 }).then(setQr) }, [slug])
+  useEffect(() => { QRCode.toDataURL(`${location.origin}/s/${slug}`, { width: 1200, margin: 4 }).then(setQr) }, [slug])
   if (!ok) return <Mfa onDone={() => setOk(true)} />
   if (shop === undefined) return <main className="board">Loading…</main>
   if (!shop) return <main className="board">This Google account does not own this shop.</main>
@@ -51,7 +51,7 @@ export default function Dashboard({ db, session, slug, Mfa }) {
     {!tab && <><nav>{PAGES.map(([k, icon, name, note]) => <button key={k} className={`d-${k}`} onClick={() => setTab(k)}><span>{icon}</span><b>{name}</b><small>{note}</small></button>)}</nav>
       <button className="plain" onClick={() => db.auth.signOut().then(() => location.reload())}>Sign out</button></>}
     {tab === 'share' && <><p>{location.origin}/s/{slug}</p><button onClick={() => navigator.clipboard.writeText(`${location.origin}/s/${slug}`).then(() => setMsg('Link copied.'))}>Copy link</button> <button className="plain" onClick={() => download(shop)}>Download website files</button>
-      {qr && <p><a href={qr} download={`${slug}-qr.png`}><img src={qr} alt="QR code for your shop" width="200" /></a><br /><small>Tap the code to download and print it.</small></p>}</>}
+      {qr && <p><a href={qr} download={`${slug}-qr.png`}><img src={qr} alt="QR code for your shop" width="200" /></a><br /><a className="button" href={qr} download={`${slug}-qr.png`}>Download QR code</a></p>}</>}
     {tab === 'orders' && <>
       <textarea rows="3" aria-label="Check a WhatsApp order" placeholder="Paste a WhatsApp order to check it" value={paste} onChange={e => setPaste(e.target.value)} />
       {paste && <p><b>{!found ? 'Not found. Do not trust this message.' : paste.includes(`Total Rs. ${+found.total}`) ? 'Order number and total match.' : `Total does not match. Saved total: Rs. ${found.total}.`}</b></p>}

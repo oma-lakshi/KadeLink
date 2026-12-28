@@ -60,6 +60,14 @@ export default function AgentPage({ page, lang, at, go, slots, hideHero }) {
     const h1 = box.querySelector('[data-page=home] h1')
     let old = h1; while (old && !/^(SECTION|HEADER)$/.test(old.tagName) && !old.parentElement.dataset.page) old = old.parentElement
     if (old && !old.dataset.page && old.parentElement.children.length > 1) old.style.display = hideHero ? 'none' : ''
+    // centre card grids that would leave empty columns
+    for (const el of box.querySelectorAll('*')) {
+      const s = getComputedStyle(el)
+      if (s.display !== 'grid' || !el.offsetWidth || el.matches('.cards')) continue
+      const cols = s.gridTemplateColumns.split(' ').map(parseFloat), kids = [...el.children].filter(c => getComputedStyle(c).display !== 'none')
+      if (cols.length < 2 || Math.max(...cols) - Math.min(...cols) > 2 || !(kids.length % cols.length) || kids.some(c => getComputedStyle(c).gridColumnStart !== 'auto')) continue
+      Object.assign(el.style, { display: 'flex', flexWrap: 'wrap', justifyContent: 'center' }); kids.forEach(c => { c.style.flex = `0 1 ${cols[0]}px` })
+    }
     let t; const paint = () => {
       const dark = document.documentElement.dataset.theme === 'dark'
       box.classList.toggle('dark', dark)

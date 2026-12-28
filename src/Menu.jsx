@@ -46,22 +46,23 @@ export default function Menu({ db, shop, items, lang, cats, preview }) {
       <h3>{g.name}</h3><div className="buy"><b>{g.v.length > 1 ? 'From ' : ''}Rs. {g.v[0].price}</b>
         <button className="plain add" onClick={() => setPick({ ...g, id: g.v[0].id, qty: 1, note: '' })}>Add</button></div></article>)}</div>
     {createPortal(<div className="kl">
-      {count > 0 && !open && !pick && <aside className="kl-float">
-        <ul>{cart.map((l, i) => <li key={i}><span>{l.qty} x {l.en}{l.note && <small>{l.note}</small>}</span><button aria-label={`Remove ${l.en}`} onClick={() => setCart(cart.filter((_, n) => n !== i))}>×</button></li>)}</ul>
-        <button className="kl-go" onClick={() => setOpen(true)}>
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M2 3h3l3 12h10l3-8H6M9 20h.01M17 20h.01" strokeLinecap="round" /></svg>
-          <b>{count}</b><span>Place Order · Rs. {total}</span></button></aside>}
-      {(pick || (open && count > 0)) && <div className="kl-back" onClick={e => e.target === e.currentTarget && (setPick(), setOpen(false))}><div className="kl-sheet" role="dialog" aria-modal="true">
-        {pick ? <><h3>{pick.name}</h3>
-          {pick.v.length > 1 && pick.v.map(x => <label key={x.id}><input type="radio" name="size" checked={pick.id === x.id} onChange={() => setPick({ ...pick, id: x.id })} /> {size(x)}, Rs. {x.price}</label>)}
+      {count > 0 && !open && !pick && <button className="kl-cap" onClick={() => setOpen(true)} aria-label={`Open cart, ${count} items`}>
+        <span className="kl-icon"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 3h3l3 12h10l3-9H6M9 20h.01M17 20h.01" /></svg><i>{count}</i></span>
+        <b>Rs. {total}</b></button>}
+      {(pick || open) && <div className={'kl-back' + (pick ? '' : ' side')} onClick={e => e.target === e.currentTarget && (setPick(), setOpen(false))}><div className="kl-sheet" role="dialog" aria-modal="true">
+        <header><h3>{pick ? pick.name : 'Your cart'}</h3><button aria-label="Close" onClick={() => { setPick(); setOpen(false) }}>✕</button></header>
+        {pick ? <>
+          {pick.v.length > 1 && pick.v.map(x => <label key={x.id}><input type="radio" name="size" checked={pick.id === x.id} onChange={() => setPick({ ...pick, id: x.id })} /><span>{size(x)}</span><b>Rs. {x.price}</b></label>)}
           <input placeholder="Extra notes (e.g. less spicy)" maxLength="60" value={pick.note} onChange={e => setPick({ ...pick, note: e.target.value })} />
-          <p>Quantity <button aria-label="less" onClick={() => setPick({ ...pick, qty: Math.max(1, pick.qty - 1) })}>−</button> {pick.qty} <button aria-label="more" onClick={() => setPick({ ...pick, qty: Math.min(50, pick.qty + 1) })}>+</button></p>
+          <p className="kl-qty">Quantity <span><button aria-label="less" onClick={() => setPick({ ...pick, qty: Math.max(1, pick.qty - 1) })}>−</button>{pick.qty}<button aria-label="more" onClick={() => setPick({ ...pick, qty: Math.min(50, pick.qty + 1) })}>+</button></span></p>
           <button className="kl-go" onClick={addLine}>Add to cart</button></>
-        : <><h3>Your order, Rs. {total}</h3>
+        : !count ? <p>Your cart is empty.</p> : <>
+          <ul>{cart.map((l, i) => <li key={i}><span>{l.qty} x {l.en}{l.note && <small>{l.note}</small>}</span><b>Rs. {l.qty * l.price}</b><button aria-label={`Remove ${l.en}`} onClick={() => setCart(cart.filter((_, n) => n !== i))}>✕</button></li>)}</ul>
+          <p className="kl-qty">Total <b>Rs. {total}</b></p>
           <input placeholder="Your name" maxLength="60" value={who.name} onChange={e => setWho({ ...who, name: e.target.value })} />
           <input placeholder="Note for the shop (optional)" maxLength="120" value={who.note} onChange={e => setWho({ ...who, note: e.target.value })} />
-          <p role="alert">{err}</p><button className="kl-go" onClick={order}>Send order on WhatsApp</button></>}
-        <button onClick={() => { setPick(); setOpen(false) }}>Close</button></div></div>}
+          <p role="alert">{err}</p><button className="kl-go" onClick={order}>Place order on WhatsApp</button></>}
+      </div></div>}
     </div>, document.body)}
   </>
 }
