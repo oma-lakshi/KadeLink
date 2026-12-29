@@ -90,7 +90,7 @@ details{border-bottom:1px solid #8886;padding:.7rem 0}footer{margin-top:3rem}
 .points li{display:list-item}
 main.board{max-width:52rem}
 @media(max-width:760px){.app{display:block}.burger{display:block;margin:.7rem 1rem}.side{display:none;height:auto;position:static}.side.open{display:flex}}
-.entry{display:flex;justify-content:space-between;gap:.3rem}.shade{position:fixed;inset:0;z-index:20}
+.entry{display:flex;justify-content:space-between;gap:.3rem}.shade{position:fixed;inset:0;z-index:70}
 .ctx{position:fixed;width:11rem;display:flex;flex-direction:column;gap:.6rem;align-items:start;padding:.8rem;border-radius:.8rem;background:#262626;color:#fff}.ctx .plain{color:#fff}
 img.thumb{width:4rem;height:4rem;object-fit:cover;margin:0 0 .3rem;border-radius:.6rem;mix-blend-mode:normal}
 main.board.s-night{max-width:none;padding-inline:max(1.5rem,calc(50% - 26rem))}

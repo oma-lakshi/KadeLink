@@ -8,7 +8,7 @@ export function Side({ db, session, google, drafts, current, onOpen, onNew, onDe
   useEffect(() => { if (uid) db.from('shops').select('name,slug').eq('owner', uid).then(({ data }) => setShops(data || [])) }, [uid, current])
   const match = x => (x || '').toLowerCase().includes(q.toLowerCase())
   const who = session?.user.user_metadata?.full_name || session?.user.email
-  const at = (e, items) => { e.preventDefault(); setMenu({ x: Math.min(e.clientX, innerWidth - 190), y: Math.min(e.clientY, innerHeight - 380), items }) }
+  const at = (e, items) => { e.preventDefault(); setMenu({ x: Math.min(e.clientX, innerWidth - 260), y: Math.min(e.clientY, innerHeight - 380), items }) }
   const draftMenu = d => [['Open', () => onOpen(d)], ['Delete', () => onDelete(d.id), true]]
   const copy = path => navigator.clipboard.writeText(location.origin + path).then(() => alert('Link copied.'))
   const shopMenu = s => [['Dashboard', () => location.href = `/s/${s.slug}/dashboard`], ['View site', () => open_(`/s/${s.slug}`)],
