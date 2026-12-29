@@ -45,7 +45,7 @@ export default function Dashboard({ db, session, slug, Mfa }) {
     if (error) return setMsg(error.message)
     patch('shops', shop.id, { video: db.storage.from('videos').getPublicUrl(path).data.publicUrl })
   }
-  const PAGES = [['orders', '🧾', 'Orders', `${orders.filter(o => o.status === 'new').length} new`], ['products', '➕', 'Add products', `${shop.items.length} on your shop`], ['design', '🎨', 'Design', 'Photos and text'], ['settings', '⚙️', 'Settings', 'Name, WhatsApp, hours'], ['share', '📣', 'Share', 'Link and QR code']]
+  const PAGES = [['orders', '🧾', 'Orders', `${orders.filter(o => o.status === 'new').length} new`], ['products', '➕', 'Add products', `${shop.items.length} on your shop`], ['design', '🎨', 'Design', 'Banner, photos and text'], ['settings', '⚙️', 'Settings', 'Name, WhatsApp, hours'], ['share', '📣', 'Share', 'Link and QR code']]
   return <main className={`dash d-${tab || 'home'}`}>
     <header>{tab ? <button onClick={() => setTab('')}>← Dashboard</button> : <small>Your shop</small>}<h1>{PAGES.find(p => p[0] === tab)?.[2] || shop.name}</h1><a href={`/s/${slug}`}>Open shop page ↗</a></header>
     <p role="status">{msg}</p>

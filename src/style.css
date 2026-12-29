@@ -125,3 +125,7 @@ main.board.s-night{max-width:none;padding-inline:max(1.5rem,calc(50% - 26rem))}
 .ask{display:flex;align-items:flex-end;gap:.5rem;max-width:40rem;margin:1.5rem auto 0;padding:.4rem;background:#fff;color:#10231b;border:1px solid #10231b26;border-radius:1.8rem;box-shadow:0 12px 30px #0003}
 .ask textarea{flex:1;min-width:0;resize:none;line-height:1.5rem;padding:.55rem .3rem;color:#10231b;outline:0}.ask:focus-within{border-color:#f2b820}
 .ask .button,.ask button:not(.plain){margin:0;flex:none;border-radius:2rem;padding:.55rem 1.1rem;box-shadow:none;line-height:1.5rem}.ask .button{background:#10231b12;cursor:pointer}
+
+.notices{position:fixed;z-index:50;top:max(.75rem,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(32rem,calc(100% - 1.5rem))}
+.notices p{display:flex;gap:.75rem;align-items:center;justify-content:space-between;margin:0 0 .5rem;padding:.7rem 1rem;border-radius:.8rem;background:#fff4d6;color:#3d2c00;box-shadow:0 8px 24px #0003}
+.notices button{color:inherit;margin:0}

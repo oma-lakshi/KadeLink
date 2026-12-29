@@ -30,12 +30,12 @@ function Bucket({ level }) {
   return <canvas ref={ref} width="300" height="300" role="img" aria-label={`Survey ${Math.round(level * 100)}% done`} />
 }
 function Files({ q }) {
-  const [urls, setUrls] = useState([]), [note, setNote] = useState(''), max = q.many ? 6 : 1
+  const [urls, setUrls] = useState([]), [note, setNote] = useState(''), max = q.many ? 5 : 1
   // only real pictures get in: the type must match and the browser must be able to decode it
   async function add(list) {
     const good = []
     for (const f of list) if (/^image\/(jpeg|png|webp)$/.test(f.type)) try { await createImageBitmap(f); good.push(f) } catch {}
-    setNote(good.length < list.length ? 'Only JPG, PNG or WebP pictures can be added.' : q.many && q.files.length + good.length > max ? 'You can add up to 6 photos.' : '')
+    setNote(good.length < list.length ? 'Only JPG, PNG or WebP pictures can be added.' : q.many && q.files.length + good.length > max ? 'You can add up to 5 photos.' : '')
     if (good.length) q.setFiles(old => q.many ? [...old, ...good].slice(0, max) : [good[0]])
   }
   useEffect(() => { const paste = e => { if (e.clipboardData.files.length) { e.preventDefault(); add([...e.clipboardData.files]) } }
@@ -53,7 +53,7 @@ export default function Survey({ steps, onDone }) {
   return <main className="survey"><Bucket level={n / steps.length} /><b>{Math.round(n / steps.length * 100)}%</b>
     {q ? <div key={n} data-enter><h2>{q.q}</h2>
       {q.options?.map(([v, l]) => <button key={v} className="plain" aria-pressed={q.value === v} onClick={() => { q.set(v); go(n + 1) }}>{l}</button>)}
-      {q.files ? <Files key={q.q} q={q} />
+      {q.choice ? null : q.files ? <Files key={q.q} q={q} />
         : q.long ? <textarea autoFocus rows="4" maxLength="600" aria-label={q.q} placeholder={q.hint || 'Type here'} value={q.value} onChange={e => q.set(e.target.value)} />
         : <input autoFocus aria-label={q.q} placeholder={q.options?.length ? 'Or type, then press Enter' : 'Type, then press Enter'} value={q.value} onChange={e => q.set(e.target.value)} />}
       <p role="alert">{err}</p>{n > 0 && <button className="plain" onClick={() => go(n - 1)}>Back</button>} {q.skip && <button className="plain" onClick={() => go(n + 1)}>Skip</button>} <button data-go onClick={next}>Next</button></div>

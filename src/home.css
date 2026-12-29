@@ -6,7 +6,7 @@ html[data-theme=dark] body:has(.home)::before{background-color:#0d0c14;backgroun
 .home :is(h1,h2,h3,p,summary,footer){color:var(--ink)}
 .home section{max-width:64rem;margin:auto;padding:5rem 1.2rem;scroll-margin-top:4rem}
 .home .first{min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:center;align-items:center;padding-block:5rem 3rem;box-sizing:border-box}
-.home h1{font-size:clamp(2.6rem,7vw,5.5rem);line-height:1.05;letter-spacing:-.04em;margin:0 0 2.5rem}.home h1 em{display:block;font-style:normal;background:linear-gradient(90deg,#2f6bff,#a95bb8,#ee4d80);-webkit-background-clip:text;background-clip:text;color:transparent}
+.home h1{font-size:clamp(2.6rem,7vw,5.5rem);line-height:1.05;letter-spacing:-.04em;margin:0 0 2.5rem}.home h1 em{display:block;font-style:normal;padding-bottom:.18em;margin-bottom:-.18em;background:linear-gradient(90deg,#2f6bff,#a95bb8,#ee4d80);-webkit-background-clip:text;background-clip:text;color:transparent}
 .home h2{font-size:clamp(1.8rem,4vw,3rem);letter-spacing:-.03em;margin:0 0 2rem}
 .top-pill{position:fixed;z-index:20;top:.7rem;left:50%;translate:-50% 0;width:min(56rem,calc(100% - 9rem));display:flex;justify-content:space-between;align-items:center;padding:.4rem .5rem .4rem 1.1rem;border-radius:3rem;background:var(--card);border:1px solid #8883;box-shadow:0 6px 20px #0001;box-sizing:border-box}
 .top-pill b{display:flex;align-items:center;gap:.4rem}.top-pill img{width:1.7rem;filter:invert(1)}html[data-theme=dark] .top-pill img{filter:none}.top-pill span{display:flex;gap:1.6rem}.home .top-pill .plain{color:var(--ink);text-decoration:none;font-weight:500}

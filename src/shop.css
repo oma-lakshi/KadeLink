@@ -40,3 +40,7 @@
 @media(max-width:760px){.side .kl-sheet{width:100%}}
 .site .top{margin:0}
 .site{overflow-wrap:anywhere}
+
+.festive{max-width:60rem;margin:1.5rem auto;width:calc(100% - 2rem);box-sizing:border-box;border-radius:1.2rem;overflow:hidden;text-align:center;background:linear-gradient(120deg,#7a1f3d,#b4421f);color:#fff}
+.festive img{display:block;width:100%;max-height:22rem;object-fit:cover}
+.festive p{margin:0;padding:1.4rem 1rem;font-size:clamp(1.1rem,3vw,1.6rem);font-weight:700;overflow-wrap:anywhere}

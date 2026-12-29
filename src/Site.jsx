@@ -7,6 +7,12 @@ import Footer from './Footer.jsx'
 import AgentPage from './AgentPage.jsx'
 export const SECTIONS = ['menu', 'about', 'faq', 'contact']
 
+const SOON = { en: 'Festival offers coming soon', si: 'උත්සව දීමනා ළඟදීම', ta: 'பண்டிகை சலுகைகள் விரைவில்' }
+function Festive({ data, lang }) {
+  if (!data?.on) return null
+  return <aside className="festive">{data.image && <img src={data.image} alt="" />}{(data.text || !data.image) && <p>{data.text || SOON[lang]}</p>}</aside>
+}
+
 export function ShopView({ db, shop, design = shop.design || {}, preview }) {
   const [lang, setLang] = useState('en')
   const multi = shop.page?.html?.includes('data-page'), path = () => PAGES.find(([k]) => k === location.pathname.split('/')[3])?.[0] || 'home'
@@ -33,14 +39,15 @@ export function ShopView({ db, shop, design = shop.design || {}, preview }) {
       {shop.email && <p><a href={`mailto:${shop.email}`}>{shop.email}</a></p>}</footer>
   }
   const list = [...new Set([...(design.order || []), ...SECTIONS])].filter(k => parts[k])
-  const photo = design.hero || design.gallery?.[0], lead = multi && at === 'home' && photo, more = design.gallery?.filter(u => u !== photo)
+  const photo = design.hero || design.gallery?.[0], lead = multi && at === 'home' && photo, more = design.gallery?.filter(u => u !== photo).slice(0, 4)
   if (shop.page?.html) return <div lang={lang}>
     <ShopNav logo={design.logo} name={design.title || shop.name} at={multi && at} go={goPage} lang={lang} setLang={setLang} />
     {lead && <header className="lead"><img src={photo} alt="" /><h1>{design.title || shop.name}</h1><p>{t('tagline', b.tagline?.[lang] || '')}</p>
       <button className="plain" onClick={() => goPage('menu')}>{t('button', { en: 'See our products', si: 'අපේ නිෂ්පාදන', ta: 'எங்கள் பொருட்கள்' }[lang])}</button></header>}
+    {(!multi || at === 'home') && <Festive data={design.festive} lang={lang} />}
     <AgentPage page={shop.page} lang={lang} at={multi && at} go={goPage} hideHero={!!lead}
       slots={{ menu,
-        gallery: more?.length > 0 && <div className="gallery">{more.map(u => <img key={u} src={u} alt="" loading="lazy" />)}</div> }} />
+        gallery: more?.length > 0 && <div className="gallery fan">{more.map((u, i) => <img key={u} src={u} alt="" loading="lazy" style={{ '--i': i - (more.length - 1) / 2 }} />)}</div> }} />
     {design.story && (!multi || at === 'home' || at === 'about') && <section className="story"><h2>{{ en: 'How it all began', si: 'අපි ආරම්භ කළ හැටි', ta: 'எங்கள் தொடக்கம்' }[lang]}</h2><p>{design.story}</p></section>}
     <Footer shop={shop} design={design} title={design.title || shop.name} heading={t('contactTitle', 'Visit or call')} />
   </div>
@@ -50,6 +57,7 @@ export function ShopView({ db, shop, design = shop.design || {}, preview }) {
       <nav><b>{design.title || shop.name}</b><span>{[['en', 'EN'], ['si', 'සිං'], ['ta', 'த']].map(([k, l]) => <button key={k} className="plain" aria-pressed={lang === k} onClick={() => setLang(k)}>{l}</button>)}</span></nav>
       <div><h1>{t('tagline', b.tagline?.[lang] || shop.name)}</h1><a className="cta" href="#menu">{t('button', 'Order now')}</a></div>
     </header>
+    <Festive data={design.festive} lang={lang} />
     {list.map(k => <div key={k}>{parts[k]}</div>)}
   </div>
 }
