@@ -9,7 +9,9 @@
 2. Supabase: run schema.sql then migration2.sql, migration3_security.sql migration4.sql, migration5.sql, migration6.sql, migration7.sql, migration9.sql, migration10.sql, migration11.sql and migration12.sql, in that order; enable Google sign-in and Auth > MFA (TOTP); add your site URLs to redirects.
 3. Copy .env.example to .env (VITE_ lines) and .dev.vars (the rest).
 4. `npm run build` then `npx wrangler pages dev dist` (runs the photo reader too).
-5. Cloudflare Pages: build `npm run build`, output `dist`, add all variables.
+5. Background builds: in `jobs/`, run `npx wrangler deploy`, then `npx wrangler secret put` for SUPABASE_URL, SUPABASE_KEY, GEMINI_API_KEY and GROQ_API_KEY. In Pages > Settings > Bindings add a Durable Object named JOBS (worker kadelink-jobs, class Job), then redeploy. Run migration13.sql too.
+   Locally: `npx wrangler dev -c jobs/wrangler.toml`, and add `--do JOBS=Job@kadelink-jobs` to the pages dev command.
+6. Cloudflare Pages: build `npm run build`, output `dist`, add all variables.
 
 ## AI use
 - In the product: Google Gemini (Groq as backup) reads menus and designs shop pages.

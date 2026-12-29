@@ -48,9 +48,9 @@ function Files({ q }) {
       <button type="button" className="plain danger" onClick={() => { setNote(''); q.setFiles([]) }}>Remove logo</button></>
     : <div className="thumbs">{q.files.map((f, i) => <Thumb key={`${f.name}-${f.lastModified}-${i}`} src={f} alt={`Picture ${i + 1}`} onRemove={() => { setNote(''); q.setFiles(old => old.filter((_, n) => n !== i)) }} />)}</div>}</>
 }
-export default function Survey({ steps, onDone }) {
-  const [n, setN] = useState(0), [err, setErr] = useState(''), q = steps[n]
-  const go = i => { setErr(''); setN(i) }
+export default function Survey({ steps, onDone, at, onStep }) {
+  const n = Math.min(at, steps.length), [err, setErr] = useState(''), q = steps[n]
+  const go = i => { setErr(''); onStep(i) }
   const next = () => q.check && !q.check(q.value) ? setErr(q.error) : go(n + 1)
   return <main className="survey"><Bucket level={n / steps.length} /><b>{Math.round(n / steps.length * 100)}%</b>
     {q ? <div key={n} data-enter><h2>{q.q}</h2>
