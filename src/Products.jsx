@@ -1,10 +1,13 @@
 import { useState } from 'react'
-export async function uploadPhoto(db, uid, file) {
-  const img = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(img.width, img.height))
+import { Pick, Thumb } from './Upload.jsx'
+// logos stay PNG so their see-through parts don't turn black
+export async function uploadPhoto(db, uid, file, logo) {
+  const img = await createImageBitmap(file), k = Math.min(1, (logo ? 600 : 1600) / Math.max(img.width, img.height))
   const c = Object.assign(document.createElement('canvas'), { width: img.width * k, height: img.height * k })
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
-  const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.85)), path = `${uid}/${crypto.randomUUID()}.jpg`
-  const { error } = await db.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg' }); if (error) throw error
+  const type = logo ? 'image/png' : 'image/jpeg'
+  const blob = await new Promise(ok => c.toBlob(ok, type, 0.85)), path = `${uid}/${crypto.randomUUID()}.${logo ? 'png' : 'jpg'}`
+  const { error } = await db.storage.from('photos').upload(path, blob, { contentType: type }); if (error) throw error
   return db.storage.from('photos').getPublicUrl(path).data.publicUrl
 }
 export default function Products({ db, uid, shop, save, setMsg }) {
@@ -17,6 +20,6 @@ export default function Products({ db, uid, shop, save, setMsg }) {
   }
   return <fieldset className="row" data-enter key={shop.items.length}>
     {[['en', 'Product name'], ['si', 'Sinhala (optional)'], ['ta', 'Tamil (optional)'], ['price', 'Price Rs.']].map(([k, l]) => <input key={k} aria-label={l} placeholder={l} type={k === 'price' ? 'number' : 'text'} maxLength="80" value={p[k]} onChange={e => setP({ ...p, [k]: e.target.value })} />)}
-    <input type="file" aria-label="Photo" accept="image/jpeg,image/png,image/webp" onChange={e => setFile(e.target.files[0])} />
+    <div className="pickrow">{file && <Thumb src={file} busy={busy} onRemove={() => setFile()} />}<Pick disabled={busy} onFiles={l => setFile(l[0])}>{file ? 'Change photo' : 'Add photo'}</Pick></div>
     <button data-go onClick={add} disabled={busy}>Add product</button></fieldset>
 }

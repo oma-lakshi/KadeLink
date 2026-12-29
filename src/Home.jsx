@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import './home.css'
+import { Logo } from './Upload.jsx'
 const IDEAS = ['Bakery in Jaffna. Open 6am to 8pm, orders on WhatsApp.', 'Tailor shop in Kandy. Customers book fittings.', 'School canteen. Students order before the interval.']
 const EXAMPLES = [['Bakery', IDEAS[0]], ['Tailor', IDEAS[1]], ['Canteen', IDEAS[2]]]
 const SHOTS = [['hardware', 'Hardware stores'], ['camera', 'Camera and photo shops'], ['fashion', 'Fashion and accessories'], ['desk', 'Home businesses'], ['office', 'Services in town']]
@@ -41,7 +42,7 @@ export default function Home({ msg, ...p }) {
   }, [])
   const to = id => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
   return <main className="home">
-    <nav className="top-pill"><b><img src="/logo.png" alt="" />KadeLink</b><span>{[['shops', 'Shops'], ['how', 'How it works'], ['faq', 'Questions']].map(([id, l]) => <button key={id} className="plain" onClick={() => to(id)}>{l}</button>)}</span>
+    <nav className="top-pill"><b><Logo src="/logo.png" />KadeLink</b><span>{[['shops', 'Shops'], ['how', 'How it works'], ['faq', 'Questions']].map(([id, l]) => <button key={id} className="plain" onClick={() => to(id)}>{l}</button>)}</span>
       <button className="plain go" onClick={p.session ? () => to('start') : p.google}>{p.session ? 'Start building' : 'Sign in'}</button></nav>
     <section className="first" id="start"><h1>Your shop, online<em>by tonight.</em></h1><Prompt {...p} /><p role="status">{msg}</p></section>
     <section className="rise" id="shops"><h2>Made for every kind of shop.</h2><div className="fan">{SHOTS.map(([f, l]) => <figure key={f}><img src={`/home/${f}.jpg`} alt={l} loading="lazy" /><figcaption>{l}</figcaption></figure>)}</div></section>

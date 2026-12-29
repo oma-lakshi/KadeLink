@@ -41,7 +41,7 @@ export function ShopView({ db, shop, design = shop.design || {}, preview }) {
   const list = [...new Set([...(design.order || []), ...SECTIONS])].filter(k => parts[k])
   const photo = design.hero || design.gallery?.[0], lead = multi && at === 'home' && photo, more = design.gallery?.filter(u => u !== photo).slice(0, 4)
   if (shop.page?.html) return <div lang={lang}>
-    <ShopNav logo={design.logo} name={design.title || shop.name} at={multi && at} go={goPage} lang={lang} setLang={setLang} />
+    <ShopNav logo={design.logo} logoBg={design.logoBg} name={design.title || shop.name} at={multi && at} go={goPage} lang={lang} setLang={setLang} />
     {lead && <header className="lead"><img src={photo} alt="" /><h1>{design.title || shop.name}</h1><p>{t('tagline', b.tagline?.[lang] || '')}</p>
       <button className="plain" onClick={() => goPage('menu')}>{t('button', { en: 'See our products', si: 'අපේ නිෂ්පාදන', ta: 'எங்கள் பொருட்கள்' }[lang])}</button></header>}
     {(!multi || at === 'home') && <Festive data={design.festive} lang={lang} />}

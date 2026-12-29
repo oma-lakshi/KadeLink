@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { Logo } from './Upload.jsx'
 export const PAGES = [['home', 'Home'], ['menu', 'Products'], ['about', 'About'], ['contact', 'Contact']]
 // Liquid glass bar, from the OG Team site: an SVG displacement map bends the page behind it (Chromium, desktop)
 function liquid(el) {
@@ -8,11 +9,11 @@ function liquid(el) {
   svg.innerHTML = `<filter id="og-glass" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feImage href="data:image/svg+xml,${encodeURIComponent(map)}" width="${w}" height="${h}" result="map"/><feDisplacementMap in="SourceGraphic" in2="map" scale="-70" xChannelSelector="R" yChannelSelector="B"/></filter>`
   document.body.append(svg); el.classList.add('liquid'); return svg
 }
-export default function ShopNav({ logo, name, at, go, lang, setLang }) {
+export default function ShopNav({ logo, logoBg, name, at, go, lang, setLang }) {
   const bar = useRef()
   useEffect(() => { if (!/Chrome\//.test(navigator.userAgent) || innerWidth <= 768) return; const svg = liquid(bar.current); return () => svg.remove() }, [])
   return <header className="gnav" ref={bar}>
-    <span className="id">{logo && <img src={logo} alt="" />}{name}</span>
+    <span className="id">{logo && <Logo src={logo} color={logoBg} />}{name}</span>
     {at && <nav className="pages" style={{ margin: 0 }}>{PAGES.map(([k, l]) => <button key={k} className="plain" aria-current={at === k ? 'page' : undefined} onClick={() => go(k)}>{l}</button>)}</nav>}
     <span>{[['en', 'EN'], ['si', 'සිං'], ['ta', 'த']].map(([k, l]) => <button key={k} className="plain" aria-pressed={lang === k} onClick={() => setLang(k)}>{l}</button>)}</span>
   </header>

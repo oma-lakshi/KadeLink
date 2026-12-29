@@ -6,6 +6,7 @@ import Products from './Products.jsx'
 import Editor from './Editor.jsx'
 import Hold from './Hold.jsx'
 import { uploadPhoto } from './Products.jsx'
+import { Pick, Thumb, preview } from './Upload.jsx'
 import { download } from './export.js'
 const STATUS = ['new', 'confirmed', 'shipped', 'completed', 'cancelled']
 const ref = o => o.id.slice(0, 4).toUpperCase()
@@ -15,6 +16,7 @@ export default function Dashboard({ db, session, slug, Mfa }) {
   const read = () => location.pathname.split('/dashboard/')[1] || ''
   const [tab, setPage] = useState(read), setTab = v => { history.pushState({}, '', `/s/${slug}/dashboard${v && '/' + v}`); setPage(v); setMsg(''); scrollTo(0, 0) }
   useEffect(() => { const back = () => setPage(read()); addEventListener('popstate', back); return () => removeEventListener('popstate', back) }, [])
+  const [sending, setSending] = useState({})
   const [filter, setFilter] = useState('all'), [msg, setMsg] = useState(''), [paste, setPaste] = useState('')
   const load = async () => {
     const { data } = await db.from('shops').select('*, items(*)').eq('slug', slug).eq('owner', session.user.id).maybeSingle()
@@ -36,14 +38,20 @@ export default function Dashboard({ db, session, slug, Mfa }) {
   const patch = (t, id, v) => save(db.from(t).update(v).eq('id', id))
   const chips = (list, on, pick) => <div>{list.map(v => <button key={v} className="plain" aria-pressed={on === v} data-cancel={v === 'cancelled' || undefined} onClick={() => pick(v)}>{v}</button>)}</div>
   const found = orders.find(o => paste.toUpperCase().includes('#' + ref(o)))
-  async function upload(e) {
-    const f = e.target.files[0]; if (!f) return
+  async function upload([f]) {
     if (f.size > 15e6) return setMsg('Use a video under 15 MB.')
     setMsg('Uploading…')
     const path = `${session.user.id}/${shop.id}-${Date.now()}.${f.type === 'video/webm' ? 'webm' : 'mp4'}`
     const { error } = await db.storage.from('videos').upload(path, f)
     if (error) return setMsg(error.message)
     patch('shops', shop.id, { video: db.storage.from('videos').getPublicUrl(path).data.publicUrl })
+  }
+  async function swap(id, f) {
+    try {
+      const local = await preview(f); setSending(s => ({ ...s, [id]: local }))
+      await patch('items', id, { image: await uploadPhoto(db, session.user.id, f) })
+    } catch { setMsg('Could not upload that photo.') }
+    setSending(s => ({ ...s, [id]: undefined }))
   }
   const PAGES = [['orders', '🧾', 'Orders', `${orders.filter(o => o.status === 'new').length} new`], ['products', '➕', 'Add products', `${shop.items.length} on your shop`], ['design', '🎨', 'Design', 'Banner, photos and text'], ['settings', '⚙️', 'Settings', 'Name, WhatsApp, hours'], ['share', '📣', 'Share', 'Link and QR code']]
   return <main className={`dash d-${tab || 'home'}`}>
@@ -66,11 +74,11 @@ export default function Dashboard({ db, session, slug, Mfa }) {
       <input type="number" aria-label={`price of ${x.en}`} defaultValue={x.price} onBlur={e => +e.target.value !== +x.price && patch('items', x.id, { price: e.target.value })} />
       <button className="plain" onClick={() => patch('items', x.id, { available: !x.available })}>{x.available ? 'Mark sold out' : 'Back in stock'}</button>
       <Hold onDone={() => save(db.from('items').delete().eq('id', x.id))}>Delete</Hold>
-      <label className="plain">{x.image ? 'Change photo' : 'Add photo'}<input type="file" accept="image/*" hidden onChange={async e => { const f = e.target.files[0]; if (!f) return; try { patch('items', x.id, { image: await uploadPhoto(db, session.user.id, f) }) } catch { setMsg('Could not upload that photo.') } }} /></label>
-      {x.image && <img src={x.image} alt="" width="90" />}</fieldset>)}</>}
+      <div className="pickrow">{(sending[x.id] || x.image) && <Thumb src={sending[x.id] || x.image} busy={!!sending[x.id]} alt={x.en} />}
+        {!sending[x.id] && <Pick onFiles={l => swap(x.id, l[0])}>{x.image ? 'Change photo' : 'Add photo'}</Pick>}</div></fieldset>)}</>}
     {tab === 'design' && <Editor db={db} uid={session.user.id} shop={shop} save={save} setMsg={setMsg} />}
     {tab === 'settings' && <>
       {['name', 'whatsapp', 'email', 'hours', 'address'].map(k => <label className="f" key={k}>{k}<input defaultValue={shop[k] || ''} onBlur={e => e.target.value !== (shop[k] || '') && patch('shops', shop.id, { [k]: e.target.value })} /></label>)}
-      <label className="button">Upload shop video<input type="file" accept="video/mp4,video/webm" onChange={upload} hidden /></label></>}
+      <div className="pickrow"><Pick accept="video/mp4,video/webm" onFiles={upload}>Add shop video</Pick></div></>}
   </main>
 }

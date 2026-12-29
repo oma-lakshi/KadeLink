@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { LogoLook, Pick, Thumb, isPale } from './Upload.jsx'
 function Bucket({ level }) {
   const ref = useRef(), target = useRef(level); target.current = level
   useEffect(() => {
@@ -30,21 +31,22 @@ function Bucket({ level }) {
   return <canvas ref={ref} width="300" height="300" role="img" aria-label={`Survey ${Math.round(level * 100)}% done`} />
 }
 function Files({ q }) {
-  const [urls, setUrls] = useState([]), [note, setNote] = useState(''), max = q.many ? 5 : 1
+  const [note, setNote] = useState(''), max = q.many ? 5 : 1, full = q.files.length >= max
   // only real pictures get in: the type must match and the browser must be able to decode it
   async function add(list) {
     const good = []
     for (const f of list) if (/^image\/(jpeg|png|webp)$/.test(f.type)) try { await createImageBitmap(f); good.push(f) } catch {}
-    setNote(good.length < list.length ? 'Only JPG, PNG or WebP pictures can be added.' : q.many && q.files.length + good.length > max ? 'You can add up to 5 photos.' : '')
-    if (good.length) q.setFiles(old => q.many ? [...old, ...good].slice(0, max) : [good[0]])
+    setNote(good.length < list.length ? 'Only JPG, PNG or WebP pictures can be added.' : q.files.length + good.length > max ? (q.many ? 'You can add up to 5 photos.' : 'Only 1 logo. Remove it to add another.') : '')
+    if (good.length && !q.many && !full) q.setBg(await isPale(good[0]) ? '#14102a' : '')
+    if (good.length) q.setFiles(old => [...old, ...good].slice(0, max))
   }
   useEffect(() => { const paste = e => { if (e.clipboardData.files.length) { e.preventDefault(); add([...e.clipboardData.files]) } }
     addEventListener('paste', paste); return () => removeEventListener('paste', paste) })
-  useEffect(() => { let on = true; Promise.all(q.files.map(f => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(f) }))).then(u => on && setUrls(u)); return () => { on = false } }, [q.files])
-  return <><input type="file" aria-label={q.q} accept="image/jpeg,image/png,image/webp" multiple={q.many} onChange={e => { add([...e.target.files]); e.target.value = '' }} />
-    <small>You can also copy a picture and paste it here (Ctrl+V).</small><p role="alert">{note}</p>
-    <div className="thumbs">{urls.map((u, i) => <figure key={i}><img className="thumb" src={u} alt={`Picture ${i + 1}`} />
-      <button type="button" className="plain danger" onClick={() => q.setFiles(old => old.filter((_, n) => n !== i))}>Delete</button></figure>)}</div></>
+  return <>{!full && <Pick multiple={q.many} onFiles={add}>{!q.many ? 'Add logo' : q.files.length ? `Add more (${q.files.length}/${max})` : 'Add pictures'}</Pick>}
+    {!full && <small>You can also copy a picture and paste it here (Ctrl+V).</small>}<p role="alert">{note}</p>
+    {!q.many && q.files[0] ? <><LogoLook src={q.files[0]} name={q.name} color={q.bg} onColor={q.setBg} />
+      <button type="button" className="plain danger" onClick={() => { setNote(''); q.setFiles([]) }}>Remove logo</button></>
+    : <div className="thumbs">{q.files.map((f, i) => <Thumb key={`${f.name}-${f.lastModified}-${i}`} src={f} alt={`Picture ${i + 1}`} onRemove={() => { setNote(''); q.setFiles(old => old.filter((_, n) => n !== i)) }} />)}</div>}</>
 }
 export default function Survey({ steps, onDone }) {
   const [n, setN] = useState(0), [err, setErr] = useState(''), q = steps[n]
