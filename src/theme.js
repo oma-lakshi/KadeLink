@@ -1,8 +1,7 @@
 // Floating light/dark button. The new theme spreads out from the button behind a red ring.
 const root = document.documentElement
 const save = t => { try { localStorage.setItem('theme', t) } catch {} }
-let start; try { start = localStorage.getItem('theme') } catch {}
-root.dataset.theme = start || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+root.dataset.theme = 'light' // every visit starts light; the button still switches
 const btn = Object.assign(document.createElement('button'), { className: 'plain theme-btn', type: 'button' })
 const label = () => { const d = root.dataset.theme === 'dark'; btn.textContent = d ? '☀' : '☾'; btn.ariaLabel = d ? 'Use light mode' : 'Use dark mode' }
 label(); document.body.append(btn)

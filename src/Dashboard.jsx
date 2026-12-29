@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import QRCode from 'qrcode'
+import Oops from './Oops.jsx'
 import Products from './Products.jsx'
 import Editor from './Editor.jsx'
 import Hold from './Hold.jsx'
@@ -29,7 +30,7 @@ export default function Dashboard({ db, session, slug, Mfa }) {
   useEffect(() => { QRCode.toDataURL(`${location.origin}/s/${slug}`, { width: 1200, margin: 4 }).then(setQr) }, [slug])
   if (!ok) return <Mfa onDone={() => setOk(true)} />
   if (shop === undefined) return <main className="board">Loading…</main>
-  if (!shop) return <main className="board">This Google account does not own this shop.</main>
+  if (!shop) return <Oops kind="denied" />
 
   const save = async q => { const { error } = await q; setMsg(error ? 'Could not save. Try again.' : 'Saved.'); load() }
   const patch = (t, id, v) => save(db.from(t).update(v).eq('id', id))

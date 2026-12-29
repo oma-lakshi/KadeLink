@@ -9,7 +9,7 @@ export default function Footer({ shop, design, title, heading }) {
     return { u, label: BRANDS[host]?.title || host, d: BRANDS[host]?.path || WEB }
   })
   if (shop.email) links.push({ u: `mailto:${shop.email}`, label: 'Email', d: MAIL })
-  const map = shop.address?.match(/https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|(www\.)?google\.[a-z.]+\/maps|maps\.google\.[a-z.]+)\S*/)?.[0]
+  const map = shop.address?.match(/https:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|(www\.)?google\.(com|lk|co\.[a-z]{2})\/maps|maps\.google\.(com|lk))\/?(?![\w.@-])\S*/)?.[0]
   const place = shop.address?.replace(map || '', '').trim()
   return <div className="end"><div className="end-grid">
     <div>{design.logo && <img src={design.logo} alt="" />}<p><b>{title}</b></p></div>

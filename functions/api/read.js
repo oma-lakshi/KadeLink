@@ -59,11 +59,16 @@ const clean = d => ({
 
 export async function onRequestPost({ request, env, waitUntil }) {
   if (request.headers.get('Origin') !== new URL(request.url).origin) return json({ error: 'Not allowed.' }, 403)
+  if (+request.headers.get('Content-Length') > 5_000_000) return json({ error: 'Too large.' }, 413)
   const auth = { apikey: env.SUPABASE_KEY, Authorization: request.headers.get('Authorization') || '' }
   const user = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, { headers: auth })
   if (!user.ok) return json({ error: 'Sign in first.' }, 401)
   const quota = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/take_scan`, { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: '{}' })
-  if (!quota.ok || (await quota.json()) !== true) return json({ error: 'Daily photo limit reached. Try tomorrow.' }, 429)
+  if (!quota.ok) return json({ error: 'Could not check your limit. Try again shortly.' }, 503)
+  if ((await quota.json()) !== true) {
+    const t = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/scan_reset`, { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: '{}' })
+    return json({ error: 'You have used all 20 AI requests for now.', reset: t.ok ? await t.json() : null }, 429)
+  }
   const { image, text, asked, build } = await request.json().catch(() => ({}))
   const hasImg = typeof image === 'string' && image.length <= 4_000_000 && /^[A-Za-z0-9+/=]+$/.test(image)
   if (!build && !hasImg && !s(text, 1500)) return json({ error: 'Photo is missing or too large.' }, 400)
@@ -91,7 +96,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
   let why = ''
   const fails = {}
   // keep each model's error short, so all of them fit on screen
-  const reason = m => `${m.match(/^\d{3}/)?.[0] || ''} ${(m.match(/"message"\s*:\s*"([^"]*)/)?.[1] || m).slice(0, 90)}`.trim()
+  const reason = m => m.match(/^\d{3}/)?.[0] || 'failed' // full error stays in the server log
   const dead = new Set()
   const ask = async (who, prompt, said, img, use = models) => {
     for (let round = 0; round < 2; round++) {
@@ -107,7 +112,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
       const ref = REFS[build.ref] || 'pick whichever suits this business best: ' + Object.values(REFS).join(' OR ')
       // design is Gemini only: the backup model is kept for reading, not for building
       const w = await ask('Design agent', FACTS + '\n' + BUILDER + '\nSTYLE REFERENCE: ' + ref, 'SHOP: ' + JSON.stringify(build).slice(0, 8000), false, [big, lite])
-      if (typeof w?.html !== 'string' || !w.html.includes('data-menu') || !w.html.includes('data-page')) send({ error: `The design agent failed. ${why}` })
+      if (typeof w?.html !== 'string' || !w.html.includes('data-menu') || !w.html.includes('data-page')) send({ limit: /429/.test(why), error: `The design agent failed. ${why}` })
       else send({ step: 'Design agent: your website is ready', result: { tagline: clean({ tagline: w.tagline }).tagline, page: { html: w.html.slice(0, 30000), css: s(w.css, 18000), fonts: (Array.isArray(w.fonts) ? w.fonts : []).filter(f => /^[A-Za-z ]{2,30}$/.test(f)).slice(0, 2) } } })
       return out.close()
     }
@@ -115,12 +120,12 @@ export async function onRequestPost({ request, env, waitUntil }) {
     let seen = ''
     if (hasImg) {
       const v = await ask('Vision agent', EYES, '', true)
-      if (!v?.seen) { send({ error: `No model could read the photo. ${why}` }); return out.close() }
+      if (!v?.seen) { send({ limit: /429/.test(why), error: `No model could read the photo. ${why}` }); return out.close() }
       seen = JSON.stringify(v).slice(0, 5000)
       send({ step: 'Vision agent: finished reading your photo' })
     }
     const first = await ask('Menu agent', FACTS + '\n' + PROMPT, said + (seen ? '\nThe photo was read as below. It outweighs any guess; never ask what it already answers: ' + seen : ''), false)
-    if (!first) { send({ error: `Our agents could not answer. Your details are saved, so press Try again. (${why})` }); return out.close() }
+    if (!first) { send({ limit: /429/.test(why), error: `Our agents could not answer. Your details are saved, so press Try again. (${why})` }); return out.close() }
     const result = clean(first)
     result.questions = done.length ? [] : result.questions.filter(q => !['goods', 'prices'].includes(q.topic) || !result.items.length)
     send({ step: `Menu agent: finished reading your shop` })

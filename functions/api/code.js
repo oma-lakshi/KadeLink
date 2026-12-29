@@ -16,7 +16,12 @@ export async function onRequestPost({ request, env }) {
     return json({ error: `Could not create a code (${c.status}). ${why}` }, 500)
   }
   const code = await c.json()
-  if (!code) return json({ error: 'Wait a minute before asking again (10 codes a day).' }, 429)
+  if (!code) {
+    const q = await fetch(`${env.SUPABASE_URL}/rest/v1/email_codes?user_id=eq.${id}&select=sent,day,sent_at`, { headers: { apikey: env.SUPABASE_SECRET_KEY } })
+    const row = q.ok ? (await q.json())[0] : null, today = new Date().toISOString().slice(0, 10)
+    const reset = !row ? null : row.day === today && row.sent >= 10 ? new Date(Date.parse(today) + 864e5).toISOString() : new Date(Date.parse(row.sent_at) + 60000).toISOString()
+    return json({ error: 'Code limit reached.', reset }, 429)
+  }
   const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({
     from: env.MAIL_FROM || 'KadeLink <onboarding@resend.dev>', to: email, subject: `${code} is your KadeLink code`,
     text: `Your KadeLink code is ${code}. It expires in 10 minutes.`,

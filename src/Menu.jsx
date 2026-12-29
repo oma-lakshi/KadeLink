@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
-const SIZE = /[\s\-–]*[([]?(?<![\p{L}])(extra large|large|medium|small|regular|full|half|big|xl|l|m|s|ලොකු|මධ්‍යම|කුඩා|පොඩි|பெரிய|நடுத்தர|சிறிய)(?![\p{L}\p{M}])[)\]]?/iu
+import { limit } from './notices.js'
+const SIZE = /(?:[\s\-–]+[([]?|[([]|^)(extra large|large|medium|small|regular|full|half|big|xl|l|m|s|ලොකු|මධ්‍යම|කුඩා|පොඩි|பெரிய|நடுத்தர|சிறிய)(?![\p{L}\p{M}])[)\]]?/iu
 const strip = v => (v || '').replace(SIZE, '').trim()
 
 function group(items, lang, cats) {
@@ -33,6 +34,7 @@ export default function Menu({ db, shop, items, lang, cats, preview }) {
     if (!who.name.trim()) return setErr('Add your name.')
     const note = [...cart.filter(l => l.note).map(l => `${l.en}: ${l.note}`), who.note].filter(Boolean).join('; ')
     const { data: id, error } = await db.rpc('place_order', { p_shop: shop.id, p_customer: who.name, p_phone: '', p_note: note.slice(0, 300), p_lines: cart.map(l => ({ id: l.id, qty: l.qty })) })
+    if (error?.message === 'busy') limit('This shop is getting lots of orders', new Date(Date.now() + 600000).toISOString())
     if (error) return setErr('Could not send the order. Try again in a minute.')
     const text = `Order #${id.slice(0, 4).toUpperCase()} for ${shop.name}\nName: ${who.name}\n${cart.map(l => `${l.qty} x ${l.en}${l.note ? ` (${l.note})` : ''}`).join('\n')}\nTotal Rs. ${total}${who.note ? '\nNote: ' + who.note : ''}`
     location.href = `https://wa.me/${shop.whatsapp}?text=${encodeURIComponent(text)}`

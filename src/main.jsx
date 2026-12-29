@@ -5,8 +5,11 @@ import Building from './Building.jsx'
 import './style.css'
 import './fx.css'
 import './theme.js'
+import Home from './Home.jsx'
+import { limit } from './notices.js'
+import Oops, { Guard } from './Oops.jsx'
 import BuildPanel from './BuildPanel.jsx'
-import { Side, Landing, STYLES, THEMES } from './Shell.jsx'
+import { Side, STYLES, THEMES } from './Shell.jsx'
 import Shop, { ShopView } from './Site.jsx'
 import Survey from './Survey.jsx'
 import Dashboard from './Dashboard.jsx'
@@ -65,13 +68,17 @@ function Create({ session }) {
   const fresh = () => { sessionStorage.removeItem('idea'); location.href = '/' }
   async function call(body) {
     const r = await fetch('/api/read', { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify(body) })
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Server error ${r.status}`)
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}))
+      if (r.status === 429) limit(j.error || 'Limit reached', j.reset)
+      throw new Error(j.error || `Server error ${r.status}`)
+    }
     const reader = r.body.pipeThrough(new TextDecoderStream()).getReader()
     let buf = '', d
     for (;;) {
       const { value, done } = await reader.read(); if (done) break
       const lines = (buf + value).split('\n'); buf = lines.pop()
-      for (const line of lines) { const e = JSON.parse(line); if (e.error) throw new Error(e.error); setLog(l => [...l, e.step]); if (e.result) d = e.result }
+      for (const line of lines) { const e = JSON.parse(line); if (e.error) { if (e.limit) limit('The AI is at its limit right now'); throw new Error(e.error) } setLog(l => [...l, e.step]); if (e.result) d = e.result }
     }
     if (!d) throw new Error('Connection dropped. Press Try again.')
     return d
@@ -137,22 +144,7 @@ function Create({ session }) {
     <h2>{busy ? 'KadeLink agents are working' : 'Build paused'}</h2>
     {busy && <Building />}<p role="status">{msg}</p>
     {!busy && msg && <button autoFocus onClick={ai ? finish : read}>Try again</button>} {!busy && <button className="plain" onClick={() => go('edit')}>Back</button>}</main>)
-  return page(<main className="home">
-    <div className="top"><img className="logo" src="/logo.png" alt="KadeLink" />
-    <h1>Your shop, online by tonight.</h1>
-    <p>Describe your shop, or paste or upload a photo of your menu. KadeLink’s agents build the rest.</p>
-    {photo && <p><img src={`data:image/jpeg;base64,${photo}`} alt="Attached" width="140" /> <button className="plain" onClick={() => setPhoto('')}>Remove</button></p>}
-    <div className="ask">
-      {session && <label className="button" title="Add a photo">＋<input type="file" aria-label="Add a photo" accept="image/*" hidden onChange={e => { const f = e.target.files[0]; e.target.value = ''; if (f) attach(f) }} /></label>}
-      <textarea rows="1" aria-label="Describe your shop" placeholder="Add a photo to extract information" value={idea} onChange={e => { setIdea(e.target.value); sessionStorage.setItem('idea', e.target.value) }}
-        ref={el => { if (el) { el.style.height = '0'; el.style.height = Math.min(el.scrollHeight, 220) + 'px' } }}
-        onPaste={e => { const f = [...e.clipboardData.files].find(x => x.type.startsWith('image/')); if (f) { e.preventDefault(); attach(f) } }}
-        onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); read() } }} />
-      {session === undefined ? null : !session ? <button onClick={google}>Sign in to build</button> : <button onClick={read} disabled={busy || !(idea.trim() || photo)}>Build</button>}
-    </div></div>
-    <p role="status">{msg}</p>
-    <Landing onExample={t => { setIdea(t); scrollTo({ top: 0, behavior: 'smooth' }) }} />
-  </main>)
+  return page(<Home idea={idea} onIdea={t => { setIdea(t); sessionStorage.setItem('idea', t) }} photo={photo} setPhoto={setPhoto} attach={attach} read={read} session={session} google={google} busy={busy} msg={msg} />)
 }
 
 function Mfa({ onDone }) {
@@ -162,6 +154,7 @@ function Mfa({ onDone }) {
     const { data } = await db.auth.getSession()
     const r = await fetch('/api/code', { method: 'POST', headers: { Authorization: `Bearer ${data.session.access_token}` } })
     const d = await r.json().catch(() => ({}))
+    if (r.status === 429) limit(d.error || 'Code limit reached', d.reset)
     setBusy(false); setSent(r.ok || r.status === 429); setMsg(r.ok ? `Code sent to ${d.email}. Check spam too.` : d.error || 'Could not send the code.')
   }
   const once = useRef()
@@ -179,6 +172,7 @@ function App() {
   const session = useSession(), path = location.pathname, m = path.match(/^\/s\/([a-z0-9-]+)/)
   if (m && path.includes('/dashboard')) return session === undefined ? null : session ? <Dashboard db={db} session={session} slug={m[1]} Mfa={Mfa} /> : <main className="board"><h1>Owner sign in</h1><button onClick={google}>Sign in with Google</button></main>
   if (m) return <Shop db={db} slug={m[1]} />
+  if (!['/', '/build', '/index.html'].includes(path)) return <Oops kind="lost" />
   return <Create session={session} />
 }
-createRoot(document.getElementById('root')).render(<App />)
+createRoot(document.getElementById('root')).render(<Guard><App /></Guard>)

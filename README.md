@@ -10,3 +10,13 @@
 3. Copy .env.example to .env (VITE_ lines) and .dev.vars (the rest).
 4. `npm run build` then `npx wrangler pages dev dist` (runs the photo reader too).
 5. Cloudflare Pages: build `npm run build`, output `dist`, add all variables.
+
+## AI use
+- In the product: Google Gemini (Groq as backup) reads menus and designs shop pages.
+- In development: Claude was used to write and review code.
+
+## Prior work
+TODO before submitting: say what existed before 19 December 2026, or "none".
+
+## Credits
+Photos from Unsplash: Jakob Owens, Thilina Alagiyawanna, Vadim Sherbakov, Sean Pollock, Microsoft 365. Brand icons: Simple Icons.

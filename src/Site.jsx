@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import ShopNav, { PAGES } from './ShopNav.jsx'
 import './shop.css'
 import Menu from './Menu.jsx'
+import Oops from './Oops.jsx'
 import Footer from './Footer.jsx'
 import AgentPage from './AgentPage.jsx'
 export const SECTIONS = ['menu', 'about', 'faq', 'contact']
@@ -55,7 +56,8 @@ export function ShopView({ db, shop, design = shop.design || {}, preview }) {
 
 export default function Shop({ db, slug }) {
   const [shop, setShop] = useState()
-  useEffect(() => { db.from('shops').select('*, items(*)').eq('slug', slug).maybeSingle().then(({ data }) => setShop(data)) }, [slug])
-  if (!shop) return <main className="board">{shop === undefined ? 'Opening…' : 'No shop at this link. Check the address.'}</main>
+  useEffect(() => { db.from('shops').select('*, items(*)').eq('slug', slug).maybeSingle().then(({ data, error }) => setShop(error ? false : data)) }, [slug])
+  if (shop === undefined) return <main className="board">Opening…</main>
+  if (!shop) return <Oops kind={shop === false ? 'net' : 'shop'} />
   return <ShopView db={db} shop={shop} />
 }

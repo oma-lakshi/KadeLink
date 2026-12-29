@@ -17,7 +17,7 @@ export function Side({ db, session, google, drafts, current, onOpen, onNew, onDe
     ['Delete shop', async () => { const { data } = await db.from('shops').delete().eq('slug', s.slug).select()
       data?.length ? setGone(g => [...g, s.slug]) : alert('Could not delete. Open its dashboard, enter your code, then try again.') }, true]]
   const open_ = url => window.open(url, '_blank', 'noopener')
-  return <>{menu && <div className="shade" onClick={() => setMenu()}><div className="ctx" role="menu" style={{ left: menu.x, top: menu.y }}>{menu.items.map(([l, f, risky]) => risky ? [<hr key="hr" />, <Hold role="menuitem" key={l} onDone={() => { setMenu(); f() }}>{l}</Hold>] : <button role="menuitem" key={l} className={/^(Copy page|Show QR)/.test(l) ? 'plain sep' : 'plain'} onClick={f}>{l}</button>)}</div></div>}<button className="plain burger" aria-expanded={open} onClick={() => setOpen(!open)}>☰ Menu</button>
+  return <>{menu && <div className="shade" onClick={() => setMenu()}><div className="ctx" role="menu" style={{ left: menu.x, top: menu.y }}>{menu.items.map(([l, f, risky]) => risky ? [<hr key="hr" />, <Hold role="menuitem" key={l} onDone={() => { setMenu(); f() }}>{l}</Hold>] : <button role="menuitem" key={l} className={/^(Copy page|Show QR)/.test(l) ? 'plain sep' : 'plain'} onClick={f}>{l}</button>)}</div></div>}<button className="plain burger" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "✕ Close" : "☰ My shops"}</button>
     <aside className={open ? 'side open' : 'side'}>
       <b>KadeLink</b>
       <button className="plain" onClick={onNew}>＋ New shop</button>
