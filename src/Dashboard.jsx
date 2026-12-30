@@ -3,9 +3,10 @@ import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import Oops from './Oops.jsx'
 import { toast, oops } from './notices.js'
+import Stock from './Stock.jsx'
+import { crop } from './crop.js'
 import Products from './Products.jsx'
 import Editor from './Editor.jsx'
-import Hold from './Hold.jsx'
 import { uploadPhoto } from './Products.jsx'
 import { Pick, Thumb, preview } from './Upload.jsx'
 import { download } from './export.js'
@@ -23,6 +24,7 @@ export default function Dashboard({ db, session, slug, Mfa }) {
   const load = async () => {
     const { data, error } = await db.from('shops').select('*, items(*)').eq('slug', slug).eq('owner', session.user.id).maybeSingle()
     if (error) { oops(error.message || 'network'); return setShop(s => s ?? false) }
+    data?.items.sort((a, z) => a.id - z.id) // fixed order, so an edited product stays where it was
     setShop(data); if (!data) return
     const o = await db.from('orders').select('*').eq('shop_id', data.id).order('created_at', { ascending: false }).limit(100)
     setOrders(o.data || [])
@@ -54,11 +56,13 @@ export default function Dashboard({ db, session, slug, Mfa }) {
   }
   async function swap(id, f) {
     try {
+      f = await crop(f, 4 / 3); if (!f) return
       const local = await preview(f); setSending(s => ({ ...s, [id]: local }))
       await patch('items', id, { image: await uploadPhoto(db, session.user.id, f) })
     } catch { setMsg('Could not upload that photo.') }
     setSending(s => ({ ...s, [id]: undefined }))
   }
+  const edit = (id, v) => { setShop(s => ({ ...s, items: s.items.map(x => x.id === id ? { ...x, ...v } : x) })); patch('items', id, v) }
   const PAGES = [['orders', '🧾', 'Orders', `${orders.filter(o => o.status === 'new').length} new`], ['products', '➕', 'Add products', `${shop.items.length} on your shop`], ['design', '🎨', 'Design', 'Banner, photos and text'], ['settings', '⚙️', 'Settings', 'Name, WhatsApp, hours'], ['share', '📣', 'Share', 'Link and QR code']]
   return <main className={`dash d-${tab || 'home'}`}>
     <header>{tab ? <button onClick={() => setTab('')}>← Dashboard</button> : <small>Your shop</small>}<h1>{PAGES.find(p => p[0] === tab)?.[2] || shop.name}</h1><a href={`/s/${slug}`}>Open shop page ↗</a></header>
@@ -75,12 +79,7 @@ export default function Dashboard({ db, session, slug, Mfa }) {
           {o.phone && <><br /><a href={`https://wa.me/${o.phone.replace(/\D/g, '').replace(/^0/, '94')}`}>{o.phone}</a></>}</p>
         {chips(STATUS, o.status, status => patch('orders', o.id, { status }))}</fieldset>)}
       {!orders.length && <p>No orders yet.</p>}</>}
-    {tab === 'products' && <><h2>Add a new product</h2><Products db={db} uid={session.user.id} shop={shop} save={save} setMsg={setMsg} /><h2>Your products</h2>{shop.items.map(x => <fieldset key={x.id}>{x.en}
-      <input type="number" aria-label={`price of ${x.en}`} defaultValue={x.price} onBlur={e => +e.target.value !== +x.price && patch('items', x.id, { price: e.target.value })} />
-      <button className="plain" onClick={() => patch('items', x.id, { available: !x.available })}>{x.available ? 'Mark sold out' : 'Back in stock'}</button>
-      <Hold onDone={() => save(db.from('items').delete().eq('id', x.id))}>Delete</Hold>
-      <div className="pickrow">{(sending[x.id] || x.image) && <Thumb src={sending[x.id] || x.image} busy={!!sending[x.id]} alt={x.en} />}
-        {!sending[x.id] && <Pick onFiles={l => swap(x.id, l[0])}>{x.image ? 'Change photo' : 'Add photo'}</Pick>}</div></fieldset>)}</>}
+    {tab === 'products' && <><h2>Add a new product</h2><Products db={db} uid={session.user.id} shop={shop} save={save} setMsg={setMsg} /><h2>Your products</h2><Stock shop={shop} sending={sending} patch={edit} swap={swap} remove={id => save(db.from('items').delete().eq('id', id))} /></>}
     {tab === 'design' && <Editor db={db} uid={session.user.id} shop={shop} save={save} setMsg={setMsg} />}
     {tab === 'settings' && <>
       {['name', 'whatsapp', 'email', 'hours', 'address'].map(k => <label className="f" key={k}>{k}<input defaultValue={shop[k] || ''} onBlur={e => e.target.value !== (shop[k] || '') && patch('shops', shop.id, { [k]: e.target.value })} /></label>)}

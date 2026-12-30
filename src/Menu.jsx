@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
+import { search } from './search.js'
 import { say } from './notices.js'
 import Turnstile, { CHECK } from './Turnstile.jsx'
 const SIZE = /(?:[\s\-–]+[([]?|[([]|^)(extra large|large|medium|small|regular|full|half|big|xl|l|m|s|ලොකු|මධ්‍යම|කුඩා|පොඩි|பெரிய|நடுத்தர|சிறிய)(?![\p{L}\p{M}])[)\]]?/iu
 const strip = v => (v || '').replace(SIZE, '').trim()
 
-function group(items, lang, cats) {
+export function group(items, lang, cats) {
   const map = new Map()
   for (const x of items) { const k = strip(x.en).toLowerCase() || x.en; map.set(k, [...(map.get(k) || []), x]) }
   const list = [...map].map(([key, v]) => {
@@ -23,7 +24,7 @@ export default function Menu({ db, shop, items, lang, cats, preview }) {
   const [who, setWho] = useState({ name: '', note: '' }), [err, setErr] = useState('')
   const [token, setToken] = useState(''), [round, setRound] = useState(0), [sending, setSending] = useState(false)
   const all = group(items, lang, cats), chips = [...new Set(all.map(g => g.cat).filter(Boolean))]
-  const shown = all.filter(g => (!cat || g.cat === cat) && g.text.includes(find.trim().toLowerCase()))
+  const shown = search(all.filter(g => !cat || g.cat === cat), find)
   const size = x => x.en.match(SIZE)?.[1] || 'Regular'
   const count = cart.reduce((s, l) => s + l.qty, 0), total = cart.reduce((s, l) => s + l.qty * l.price, 0)
   const addLine = () => {

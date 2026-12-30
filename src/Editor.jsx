@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ShopView, SECTIONS } from './Site.jsx'
+import { crop } from './crop.js'
 import Hold from './Hold.jsx'
 import { uploadPhoto } from './Products.jsx'
 import { LogoLook, Pick, Thumb, preview } from './Upload.jsx'
@@ -14,8 +15,10 @@ export default function Editor({ db, uid, shop, save, setMsg }) {
   const fest = d.festive || {}, setFest = x => setD(o => ({ ...o, festive: { ...o.festive, ...x } }))
   // show the picked picture straight away, glowing until the upload finishes
   async function send(k, file, done, note) {
-    setMsg('Uploading…')
     try {
+      const logo = k === 'logo'
+      file = await crop(file, { logo: 1, hero: 16 / 9, aboutImage: 1, banner: 5 / 2 }[k], { logo, round: logo }); if (!file) return
+      setMsg('Uploading…')
       const local = await preview(file); setPending(p => ({ ...p, [k]: local }))
       done(await uploadPhoto(db, uid, file, k === 'logo')); setMsg(note)
     } catch { setMsg('Could not upload that photo.') }

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { crop } from './crop.js'
 import { Pick, Thumb } from './Upload.jsx'
 // logos stay PNG so their see-through parts don't turn black
 export async function uploadPhoto(db, uid, file, logo) {
@@ -20,6 +21,6 @@ export default function Products({ db, uid, shop, save, setMsg }) {
   }
   return <fieldset className="row" data-enter key={shop.items.length}>
     {[['en', 'Product name'], ['si', 'Sinhala (optional)'], ['ta', 'Tamil (optional)'], ['price', 'Price Rs.']].map(([k, l]) => <input key={k} aria-label={l} placeholder={l} type={k === 'price' ? 'number' : 'text'} maxLength="80" value={p[k]} onChange={e => setP({ ...p, [k]: e.target.value })} />)}
-    <div className="pickrow">{file && <Thumb src={file} busy={busy} onRemove={() => setFile()} />}<Pick disabled={busy} onFiles={l => setFile(l[0])}>{file ? 'Change photo' : 'Add photo'}</Pick></div>
+    <div className="pickrow">{file && <Thumb src={file} busy={busy} onRemove={() => setFile()} />}<Pick disabled={busy} onFiles={async l => { try { const f = await crop(l[0], 4 / 3); if (f) setFile(f) } catch { setMsg('Could not open that photo.') } }}>{file ? 'Change photo' : 'Add photo'}</Pick></div>
     <button data-go onClick={add} disabled={busy}>Add product</button></fieldset>
 }
