@@ -25,7 +25,11 @@ export default function Dashboard({ db, session, slug, Mfa }) {
     const { data, error } = await db.from('shops').select('*, items(*)').eq('slug', slug).eq('owner', session.user.id).maybeSingle()
     if (error) { oops(error.message || 'network'); return setShop(s => s ?? false) }
     data?.items.sort((a, z) => a.id - z.id) // fixed order, so an edited product stays where it was
-    setShop(data); if (!data) return
+    if (!data) { // deleted, or someone else's?
+      const look = await db.rpc('public_shop', { p_slug: slug })
+      return setShop(look.error ? false : look.data ? null : 'gone')
+    }
+    setShop(data)
     const o = await db.from('orders').select('*').eq('shop_id', data.id).order('created_at', { ascending: false }).limit(100)
     setOrders(o.data || [])
   }
@@ -40,7 +44,7 @@ export default function Dashboard({ db, session, slug, Mfa }) {
   useEffect(() => { QRCode.toDataURL(`${location.origin}/s/${slug}`, { width: 1200, margin: 4 }).then(setQr) }, [slug])
   if (!ok) return <Mfa onDone={() => setOk(true)} />
   if (shop === undefined) return <main className="board">Loading…</main>
-  if (!shop) return <Oops kind={shop === false ? 'net' : 'denied'} />
+  if (!shop || shop === 'gone') return <Oops kind={shop === false ? 'net' : shop || 'denied'} />
 
   const save = async q => { const { error } = await q; setMsg(error ? 'Could not save. Try again.' : 'Saved.'); load() }
   const patch = (t, id, v) => save(db.from(t).update(v).eq('id', id))
