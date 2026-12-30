@@ -6,7 +6,8 @@ import './style.css'
 import './fx.css'
 import './theme.js'
 import Home from './Home.jsx'
-import { limit } from './notices.js'
+import { limit, say, oops } from './notices.js'
+import Turnstile, { CHECK } from './Turnstile.jsx'
 import Oops, { Guard } from './Oops.jsx'
 import BuildPanel from './BuildPanel.jsx'
 import { Side, STYLES, THEMES } from './Shell.jsx'
@@ -18,7 +19,16 @@ import { Thumb } from './Upload.jsx'
 import { load, keep, drop } from './save.js'
 
 const db = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_KEY)
-const google = () => db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.href } })
+const google = () => db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.href } }).then(({ error }) => error && say('Could not open Google sign-in', 'Check your connection, then try again.'))
+// null means the check itself failed (slow network, token still refreshing)
+async function verified() {
+  for (let i = 0; i < 4; i++) {
+    const { data, error } = await db.rpc('mfa_ok')
+    if (!error) return !!data
+    await new Promise(ok => setTimeout(ok, 800 * (i + 1)))
+  }
+  return null
+}
 const num = v => v.replace(/\D/g, '').replace(/^0/, '94')
 const useSession = () => {
   const [s, setS] = useState(undefined)
@@ -79,6 +89,7 @@ function Create({ session }) {
     return j
   }
   // show what the background job is doing until it ends; safe to call after a reload
+  const busyCount = useRef(0)
   async function follow() {
     if (polling.current) return
     polling.current = true; setBusy(true); setMsg('')
@@ -91,9 +102,12 @@ function Create({ session }) {
       if (res && !job) break
       if (job) {
         const local = t => t && t + Date.now() - res.now
-        setLog(job.steps.map(x => x.step)); setTimes({ start: local(job.at), design: local(job.steps.find(x => /Design agent/.test(x.step))?.t) })
+        const waits = job.steps.filter(x => /busy, switching/.test(x.step)).length
+        if (waits > busyCount.current && job.status === 'running') say('Our agents are busy', 'Trying a backup. This may take a little longer.')
+        busyCount.current = waits
+        setLog(job.steps.map(x => x.step).filter(x => !/busy, switching/.test(x))); setTimes({ start: local(job.at), design: local(job.steps.find(x => /Design agent/.test(x.step))?.t) })
         if (String(job.notes) !== seenNotes.current) { seenNotes.current = String(job.notes); setNotes(job.notes) }
-        if (job.status === 'error') { if (job.limit) limit(job.error, job.reset); setMsg(job.error); break }
+        if (job.status === 'error') { setMsg(job.error); if (job.reset) setTimeout(() => limit('You have used today’s AI builds', job.reset), 0); break }
         if (job.status === 'done') {
           if (job.kind === 'build') {
             try { localStorage.setItem(key, JSON.stringify(stored().map(x => x.id === job.draft ? { ...x, slug: job.slug } : x))) } catch {}
@@ -111,6 +125,7 @@ function Create({ session }) {
     }
     polling.current = false; setBusy(false)
   }
+  useEffect(() => { if (msg) oops(msg) }, [msg])
   const [notes, setNotes] = useState([])
   const [logo, setLogo] = useState([]), [shots, setShots] = useState([]), [story, setStory] = useState({}), [logoBg, setLogoBg] = useState('')
   const uploads = useRef(new Map()), [sent, setSent] = useState([])
@@ -167,14 +182,14 @@ function Create({ session }) {
     tell('special', 'What makes your shop different?', { long: true }),
     field('whatsapp', 'WhatsApp number for orders?', { check: v => /^94\d{9}$/.test(num(v)), error: 'Use a number like 077 123 4567.' }),
     field('hours', 'Opening hours? (optional)'),
-    field('address', 'Where is the shop? Add your Google Maps link too if you like (optional)'),
+    field('address', 'Where is the shop? Add your Google Maps link too if you like. Online only? Skip this.', { skip: true, clearOnSkip: true }),
     field('instagram', 'Instagram name? (optional)'),
     tell('links', 'Any other pages to link? (optional)', { long: true, hint: 'Paste links, one per line: Facebook, TikTok, YouTube…' }),
     field('email', 'Contact email? (optional)', { check: v => !v || /^[^@ ]+@[^@ ]+\.[^@ ]+$/.test(v), error: 'Check the email, or clear it.' }),
     tell('extra', 'What else should your website have?', { long: true, hint: 'For example: big photos, a playful style' }),
     tell('festive', 'Do you want a festival banner you can change any time from your dashboard?', { choice: true, skip: false, check: v => !!v, error: 'Tap yes or no.', options: [['yes', 'Yes, add it'], ['no', 'No thanks']] })
   ]
-  const panel = view === 'build' && (busy || msg) && <BuildPanel log={log} busy={busy} times={times} />
+  const panel = view === 'build' && busy && <BuildPanel log={log} busy={busy} times={times} />
   const side = <Side db={db} session={session} google={google} drafts={drafts} current={id} onOpen={openDraft} onNew={fresh} onDelete={x => { const list = stored().filter(d => d.id !== x); localStorage.setItem(key, JSON.stringify(list)); setDrafts(list); if (x === id) fresh() }} />
   const page = body => <div className="app">{side}<div className="content">{body}</div>{panel}</div>
   if (session === undefined || (session && !ready)) return null
@@ -182,41 +197,53 @@ function Create({ session }) {
   if (view === 'build') return page(<main className="survey">
     {notes.length > 0 && <div className="notices" role="status">{notes.map(k => <p key={k}>{NOTES[k]}<button className="plain" aria-label="Close" onClick={() => setNotes(n => n.filter(x => x !== k))}>✕</button></p>)}</div>}
     <h2>{busy ? 'KadeLink agents are working' : 'Build paused'}</h2>
-    {busy && <Building />}<p role="status">{msg}</p>
+    {busy ? <Building /> : <p>Your details are saved. Press Try again when you are ready.</p>}
     {busy && ai && <div className="thumbs">{[...logo, ...shots].map((f, i) => <Thumb key={i} src={f} logo={logo.includes(f)} color={logoBg} busy={!sent.includes(f)} />)}</div>}
     {!busy && msg && <button autoFocus onClick={ai ? finish : read} disabled={!ai && !(idea.trim() || photo)}>Try again</button>} {!busy && <button className="plain" onClick={() => go('edit')}>Back</button>}</main>)
-  return page(<Home idea={idea} onIdea={t => { setIdea(t); sessionStorage.setItem('idea', t) }} photo={photo} setPhoto={setPhoto} attach={attach} read={read} session={session} google={google} busy={busy} msg={msg} />)
+  return page(<Home idea={idea} onIdea={t => { setIdea(t); sessionStorage.setItem('idea', t) }} photo={photo} setPhoto={setPhoto} attach={attach} read={read} session={session} google={google} busy={busy} />)
 }
 
 function Mfa({ onDone }) {
   const [sent, setSent] = useState(false), [code, setCode] = useState(''), [msg, setMsg] = useState('Checking…'), [busy, setBusy] = useState(false)
-  async function send(auto) {
-    const { data: s } = await db.auth.getSession(), mark = `kade-code-${s.session.user.id}`
-    // a refresh must not email a second code
-    if (auto === true && Date.now() - localStorage.getItem(mark) < 600000) { setSent(true); return setMsg('Enter the code we emailed you.') }
+  const [want, setWant] = useState(false), [token, setToken] = useState(''), [round, setRound] = useState(0)
+  const mark = async () => `kade-code-${(await db.auth.getSession()).data.session.user.id}`
+  async function send() {
     setBusy(true); setMsg('Sending your code…')
-    const { data } = await db.auth.getSession()
-    const r = await fetch('/api/code', { method: 'POST', headers: { Authorization: `Bearer ${data.session.access_token}` } })
-    const d = await r.json().catch(() => ({}))
-    if (r.status === 429) limit(d.error || 'Code limit reached', d.reset)
-    if (r.ok) localStorage.setItem(mark, Date.now())
-    setBusy(false); setSent(r.ok || r.status === 429); setMsg(r.ok ? `Code sent to ${d.email}. Check spam too.` : d.error || 'Could not send the code.')
+    try {
+      const { data } = await db.auth.getSession()
+      const r = await fetch('/api/code', { method: 'POST', headers: { Authorization: `Bearer ${data.session.access_token}` }, body: JSON.stringify({ token }) })
+      const d = await r.json().catch(() => ({}))
+      if (r.status === 429) limit('Code limit reached', d.reset)
+      else if (!r.ok) d.error === 'check' ? say('Security check failed', 'Please try again.') : oops(d.error || r.status)
+      if (r.ok) localStorage.setItem(await mark(), Date.now())
+      setSent(x => x || r.ok || r.status === 429); setMsg(r.ok ? `Code sent to ${d.email}. Check spam too.` : r.status === 429 ? 'Use your latest code.' : 'No code was sent.')
+    } catch (e) { oops(e); setMsg('No code was sent.') }
+    setBusy(false); setToken(''); setRound(n => n + 1)
   }
   const once = useRef()
-  useEffect(() => { if (once.current) return; once.current = true; db.rpc('mfa_ok').then(({ data }) => data ? onDone() : send(true)) }, [])
+  useEffect(() => { if (once.current) return; once.current = true; verified().then(async v => {
+    if (v) return onDone()
+    if (v === null) return setMsg('Could not check your sign-in. Refresh the page to try again.')
+    // a refresh must not email a second code
+    if (Date.now() - localStorage.getItem(await mark()) < 600000) { setSent(true); return setMsg('Enter the code we emailed you.') }
+    setWant(true); setMsg(CHECK ? 'Quick security check, then we email your code.' : '')
+  }) }, [])
+  useEffect(() => { if (want && (!CHECK || token)) { setWant(false); send() } }, [want, token])
   async function verify() {
     const { data, error } = await db.rpc('check_code', { p_code: code.trim() })
-    data ? onDone() : setMsg(error ? error.message : 'Wrong or expired code.')
+    if (data) return onDone()
+    error ? oops(error) : say('That code did not work', 'Check it, or send a new one.')
   }
   return <main className="board"><h1>Check your email</h1>
     {sent && <div data-enter><input autoFocus aria-label="6-digit code" autoComplete="one-time-code" inputMode="numeric" maxLength="6" value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} /><button data-go onClick={verify}>Verify</button></div>}
-    <p role="status">{msg}</p><button className="plain" disabled={busy} onClick={() => send()}>Send a new code</button></main>
+    <p>{msg}</p><Turnstile key={round} onToken={setToken} />
+    <button className="plain" disabled={busy || want} onClick={() => setWant(true)}>Send a new code</button></main>
 }
 
 function App() {
   const session = useSession(), path = location.pathname, m = path.match(/^\/s\/([a-z0-9-]+)/)
   const [ok, setOk] = useState(), uid = session?.user.id, shopPage = m && !path.includes('/dashboard')
-  useEffect(() => { if (uid && !shopPage) db.rpc('mfa_ok').then(({ data }) => setOk(!!data)) }, [uid])
+  useEffect(() => { if (uid && !shopPage) verified().then(v => setOk(!!v)) }, [uid])
   if (uid && !shopPage) { if (ok === undefined) return null; if (!ok) return <Mfa onDone={() => setOk(true)} /> }
   if (m && path.includes('/dashboard')) return session === undefined ? null : session ? <Dashboard db={db} session={session} slug={m[1]} Mfa={Mfa} /> : <main className="board"><h1>Owner sign in</h1><button onClick={google}>Sign in with Google</button></main>
   if (m) return <Shop db={db} slug={m[1]} />

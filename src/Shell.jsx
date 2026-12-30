@@ -30,7 +30,7 @@ export function Side({ db, session, google, drafts, current, onOpen, onNew, onDe
         <small>Published shops</small>
         {shops.filter(s => match(s.name) && !gone.includes(s.slug)).map(s => <div className="entry" key={s.slug} onContextMenu={e => at(e, shopMenu(s))}><a href={`/s/${s.slug}/dashboard`}>{s.name}</a><button className="plain" aria-label="Options" onClick={e => at(e, shopMenu(s))}>⋯</button></div>)}
       </div>
-      {session ? <div className="acc"><i>{who[0].toUpperCase()}</i><span>{who}</span><button className="plain" onClick={() => db.auth.signOut().then(() => location.reload())}>Sign out</button></div>
+      {session ? <div className="acc"><i>{who[0].toUpperCase()}</i><span>{who}</span><button className="plain" onClick={() => db.auth.signOut({ scope: 'local' }).then(() => location.reload())}>Sign out</button></div>
         : <button onClick={google}>Sign in with Google</button>}
     </aside></>
 }

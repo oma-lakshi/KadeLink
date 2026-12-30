@@ -58,6 +58,6 @@ export default function Survey({ steps, onDone, at, onStep }) {
       {q.choice ? null : q.files ? <Files key={q.q} q={q} />
         : q.long ? <textarea autoFocus rows="4" maxLength="600" aria-label={q.q} placeholder={q.hint || 'Type here'} value={q.value} onChange={e => q.set(e.target.value)} />
         : <input autoFocus aria-label={q.q} placeholder={q.options?.length ? 'Or type, then press Enter' : 'Type, then press Enter'} value={q.value} onChange={e => q.set(e.target.value)} />}
-      <p role="alert">{err}</p>{n > 0 && <button className="plain" onClick={() => go(n - 1)}>Back</button>} {q.skip && <button className="plain" onClick={() => go(n + 1)}>Skip</button>} <button data-go onClick={next}>Next</button></div>
+      <p role="alert">{err}</p>{n > 0 && <button className="plain" onClick={() => go(n - 1)}>Back</button>} {q.skip && <button className="plain" onClick={() => { if (q.clearOnSkip) q.set(''); go(n + 1) }}>Skip</button>} <button data-go onClick={next}>Next</button></div>
     : <div><h2>Bucket full!</h2><button autoFocus onClick={onDone}>Build and publish my website</button> <button className="plain" onClick={() => go(n - 1)}>Back</button></div>}</main>
 }

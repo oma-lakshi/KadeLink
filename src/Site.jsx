@@ -7,6 +7,8 @@ import Footer from './Footer.jsx'
 import AgentPage from './AgentPage.jsx'
 export const SECTIONS = ['menu', 'about', 'faq', 'contact']
 
+// blank, "-" or "no" is not a story
+const told = s => { const t = (s || '').replace(/[\u200B-\u200D\uFEFF]/g, '').trim(); return /[\p{L}\p{N}]/u.test(t) && !/^(no|none|nothing|n\/?a|skip)\.?$/i.test(t) }
 const SOON = { en: 'Festival offers coming soon', si: 'උත්සව දීමනා ළඟදීම', ta: 'பண்டிகை சலுகைகள் விரைவில்' }
 function Festive({ data, lang }) {
   if (!data?.on) return null
@@ -39,7 +41,7 @@ export function ShopView({ db, shop, design = shop.design || {}, preview }) {
       {shop.email && <p><a href={`mailto:${shop.email}`}>{shop.email}</a></p>}</footer>
   }
   const list = [...new Set([...(design.order || []), ...SECTIONS])].filter(k => parts[k])
-  const photo = design.hero || design.gallery?.[0], lead = multi && at === 'home' && photo, more = design.gallery?.filter(u => u !== photo).slice(0, 4)
+  const photo = design.hero || design.gallery?.[0], lead = multi && at === 'home' && photo, rest = design.gallery?.filter(u => u !== photo), more = (rest?.length > 1 ? rest : design.gallery)?.slice(0, 5)
   if (shop.page?.html) return <div lang={lang}>
     <ShopNav logo={design.logo} logoBg={design.logoBg} name={design.title || shop.name} at={multi && at} go={goPage} lang={lang} setLang={setLang} />
     {lead && <header className="lead"><img src={photo} alt="" /><h1>{design.title || shop.name}</h1><p>{t('tagline', b.tagline?.[lang] || '')}</p>
@@ -48,7 +50,7 @@ export function ShopView({ db, shop, design = shop.design || {}, preview }) {
     <AgentPage page={shop.page} lang={lang} at={multi && at} go={goPage} hideHero={!!lead}
       slots={{ menu,
         gallery: more?.length > 0 && <div className="gallery fan">{more.map((u, i) => <img key={u} src={u} alt="" loading="lazy" style={{ '--i': i - (more.length - 1) / 2 }} />)}</div> }} />
-    {design.story && (!multi || at === 'home' || at === 'about') && <section className="story"><h2>{{ en: 'How it all began', si: 'අපි ආරම්භ කළ හැටි', ta: 'எங்கள் தொடக்கம்' }[lang]}</h2><p>{design.story}</p></section>}
+    {told(design.story) && (!multi || at === 'home' || at === 'about') && <section className="story"><h2>{{ en: 'How it all began', si: 'අපි ආරම්භ කළ හැටි', ta: 'எங்கள் தொடக்கம்' }[lang]}</h2><p>{design.story}</p></section>}
     <Footer shop={shop} design={design} title={design.title || shop.name} heading={t('contactTitle', 'Visit or call')} />
   </div>
   return <div className={`site k-${b.style || 'board'} c-${b.theme || 'sunset'}${preview ? ' preview' : ''}`} lang={lang}>
@@ -64,7 +66,9 @@ export function ShopView({ db, shop, design = shop.design || {}, preview }) {
 
 export default function Shop({ db, slug }) {
   const [shop, setShop] = useState()
-  useEffect(() => { db.from('shops').select('*, items(*)').eq('slug', slug).maybeSingle().then(({ data, error }) => setShop(error ? false : data)) }, [slug])
+  useEffect(() => { db.rpc('public_shop', { p_slug: slug })
+    .then(r => r.error?.code === 'PGRST202' ? db.from('shops').select('*, items(*)').eq('slug', slug).maybeSingle() : r)
+    .then(({ data, error }) => setShop(error ? false : data), () => setShop(false)) }, [slug])
   if (shop === undefined) return <main className="board">Opening…</main>
   if (!shop) return <Oops kind={shop === false ? 'net' : 'shop'} />
   return <ShopView db={db} shop={shop} />

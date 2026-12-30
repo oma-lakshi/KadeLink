@@ -31,3 +31,8 @@ html[data-theme=dark] body:has(.home)::before{background-color:#0d0c14;backgroun
 .top-pill{top:max(.7rem,env(safe-area-inset-top))}.app .burger{top:max(.8rem,env(safe-area-inset-top));left:max(.8rem,env(safe-area-inset-left))}
 .home footer a{color:inherit}
 @supports (-webkit-touch-callout:none){input,textarea,select{font-size:max(16px,1em)!important}}
+
+/* the prompt box stays white in dark mode, so its buttons keep light-mode colours */
+html[data-theme=dark] .home .pin .chip{color:#222!important}html[data-theme=dark] .home .pin .go{background:#111;color:#fff!important}
+.home .top-pill .go{margin:0}
+@media(max-width:1000px){.top-pill{padding:0;border:0;background:none;box-shadow:none}.top-pill,.app .burger{top:max(.8rem,env(safe-area-inset-top))}.home .top-pill .go,.app .burger{height:3rem;box-sizing:border-box;display:flex;align-items:center;margin:0}.home .top-pill .go{box-shadow:0 6px 20px #0002}}

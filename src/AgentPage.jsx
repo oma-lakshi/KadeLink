@@ -13,7 +13,7 @@ function copy(from, to) {
     }
   }
 }
-const BASE = '.flip img{filter:invert(1) hue-rotate(180deg)}.page{min-height:100%}[data-lang=en] :is(.l-si,.l-ta),[data-lang=si] :is(.l-en,.l-ta),[data-lang=ta] :is(.l-en,.l-si){display:none!important}.find{display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 1.5rem}.find input{flex:1 1 100%;min-width:0;box-sizing:border-box;font:inherit;padding:.8rem 1.2rem;border-radius:2rem;border:2px solid currentColor;background:transparent;color:inherit}.find button{font:inherit;padding:.4rem 1rem;border-radius:2rem;border:2px solid currentColor;background:transparent;color:inherit;cursor:pointer;opacity:.65}.find button[aria-pressed=true]{opacity:1;font-weight:800;border-width:3px}.page .gallery.fan{display:flex;justify-content:center;align-items:center;max-width:60rem;margin:0 auto;padding:2.5rem 1rem 3.5rem}.page .gallery.fan img{width:min(28%,14rem);height:auto;aspect-ratio:3/4;object-fit:cover;margin:0 -1%;border-radius:1rem;box-shadow:0 14px 32px rgba(0,0,0,.22);transform:rotate(calc(var(--i)*5deg)) translateY(calc(var(--i)*var(--i)*7px))}.page .gallery.fan img:only-child{width:min(100%,32rem);aspect-ratio:4/3;transform:none}'
+const BASE = '.flip img{filter:invert(1) hue-rotate(180deg)}.page{min-height:100%}[data-lang=en] :is(.l-si,.l-ta),[data-lang=si] :is(.l-en,.l-ta),[data-lang=ta] :is(.l-en,.l-si){display:none!important}.find{display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 1.5rem}.find input{flex:1 1 100%;min-width:0;box-sizing:border-box;font:inherit;padding:.8rem 1.2rem;border-radius:2rem;border:2px solid currentColor;background:transparent;color:inherit}.find button{font:inherit;padding:.4rem 1rem;border-radius:2rem;border:2px solid currentColor;background:transparent;color:inherit;cursor:pointer;opacity:.65}.find button[aria-pressed=true]{opacity:1;font-weight:800;border-width:3px}.page .gallery.fan{display:flex;justify-content:center;align-items:center;max-width:60rem;margin:0 auto;padding:2.5rem 1rem 3.5rem}.page .gallery.fan img{width:min(28%,14rem);height:auto;aspect-ratio:3/4;object-fit:cover;margin:0 -1%;border-radius:1rem;box-shadow:0 14px 32px rgba(0,0,0,.22);transform:rotate(calc(var(--i)*5deg)) translateY(calc(var(--i)*var(--i)*7px))}.page .gallery.fan img{position:relative;transition:transform .35s}.page .gallery.fan img[style="--i: 0;"]{z-index:1;transform:scale(1.1)}.page .gallery.fan img:not(:only-child):is(:hover,:active){z-index:2;transform:scale(1.18)!important}.page .gallery.fan img:only-child{width:min(100%,32rem);aspect-ratio:4/3;transform:none}'
 // last line of defence: any text too close to its background is repainted black or white
 const rgb = v => [...(v || '').matchAll(/rgba?\(([^)]+)\)/g)].map(m => m[1].split(/[ ,/]+/).map(Number)).filter(c => !(c[3] < .5))
 const lum = c => c.slice(0, 3).map(v => (v /= 255) <= .04 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((n, v, i) => n + v * [.2126, .7152, .0722][i], 0)
@@ -60,6 +60,12 @@ export default function AgentPage({ page, lang, at, go, slots, hideHero }) {
     const h1 = box.querySelector('[data-page=home] h1')
     let old = h1; while (old && !/^(SECTION|HEADER)$/.test(old.tagName) && !old.parentElement.dataset.page) old = old.parentElement
     if (old && !old.dataset.page && old.parentElement.children.length > 1) old.style.display = hideHero ? 'none' : ''
+    // hide sections the model left with a heading and nothing under it
+    for (const el of box.querySelectorAll('section')) {
+      if (el.matches('[data-page]') || el.querySelector(`[data-menu],[data-contact],a,details,h1${slots.gallery ? ',[data-gallery]' : ''}`) || el.matches('[data-menu],[data-contact],[data-gallery]')) continue
+      const rest = el.cloneNode(true); rest.querySelectorAll('h2,h3,h4,h5,h6,small').forEach(x => x.remove())
+      if (el.querySelector('h2,h3') && !rest.textContent.trim()) el.style.display = 'none'
+    }
     // centre card grids that would leave empty columns
     for (const el of box.querySelectorAll('*')) {
       const s = getComputedStyle(el)

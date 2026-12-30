@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 
 import QRCode from 'qrcode'
 import Oops from './Oops.jsx'
+import { toast, oops } from './notices.js'
 import Products from './Products.jsx'
 import Editor from './Editor.jsx'
 import Hold from './Hold.jsx'
@@ -13,26 +14,31 @@ const ref = o => o.id.slice(0, 4).toUpperCase()
 
 export default function Dashboard({ db, session, slug, Mfa }) {
   const [ok, setOk] = useState(false), [shop, setShop] = useState(), [orders, setOrders] = useState([])
+  const setMsg = t => t && toast(t)
   const read = () => location.pathname.split('/dashboard/')[1] || ''
   const [tab, setPage] = useState(read), setTab = v => { history.pushState({}, '', `/s/${slug}/dashboard${v && '/' + v}`); setPage(v); setMsg(''); scrollTo(0, 0) }
   useEffect(() => { const back = () => setPage(read()); addEventListener('popstate', back); return () => removeEventListener('popstate', back) }, [])
   const [sending, setSending] = useState({})
-  const [filter, setFilter] = useState('all'), [msg, setMsg] = useState(''), [paste, setPaste] = useState('')
+  const [filter, setFilter] = useState('all'), [paste, setPaste] = useState('')
   const load = async () => {
-    const { data } = await db.from('shops').select('*, items(*)').eq('slug', slug).eq('owner', session.user.id).maybeSingle()
+    const { data, error } = await db.from('shops').select('*, items(*)').eq('slug', slug).eq('owner', session.user.id).maybeSingle()
+    if (error) { oops(error.message || 'network'); return setShop(s => s ?? false) }
     setShop(data); if (!data) return
     const o = await db.from('orders').select('*').eq('shop_id', data.id).order('created_at', { ascending: false }).limit(100)
     setOrders(o.data || [])
   }
   useEffect(() => { if (ok) { load(); const t = setInterval(load, 15000); return () => clearInterval(t) } }, [ok])
-  useEffect(() => { let t; const reset = () => { clearTimeout(t); t = setTimeout(() => db.auth.signOut().then(() => location.reload()), 30 * 60000) }
-    const ev = ['pointerdown', 'keydown']; ev.forEach(e => addEventListener(e, reset)); reset()
-    return () => { clearTimeout(t); ev.forEach(e => removeEventListener(e, reset)) } }, [])
+  // sign out after 30 idle minutes, counting activity in every tab
+  useEffect(() => {
+    const touch = () => { try { localStorage.setItem('kade-active', Date.now()) } catch {} }
+    const check = () => { if (Date.now() - localStorage.getItem('kade-active') > 30 * 60000) db.auth.signOut({ scope: 'local' }).then(() => location.reload()) }
+    const ev = ['pointerdown', 'keydown', 'scroll']; touch(); ev.forEach(e => addEventListener(e, touch)); const t = setInterval(check, 60000)
+    return () => { clearInterval(t); ev.forEach(e => removeEventListener(e, touch)) } }, [])
   const [qr, setQr] = useState('')
   useEffect(() => { QRCode.toDataURL(`${location.origin}/s/${slug}`, { width: 1200, margin: 4 }).then(setQr) }, [slug])
   if (!ok) return <Mfa onDone={() => setOk(true)} />
   if (shop === undefined) return <main className="board">Loading…</main>
-  if (!shop) return <Oops kind="denied" />
+  if (!shop) return <Oops kind={shop === false ? 'net' : 'denied'} />
 
   const save = async q => { const { error } = await q; setMsg(error ? 'Could not save. Try again.' : 'Saved.'); load() }
   const patch = (t, id, v) => save(db.from(t).update(v).eq('id', id))
@@ -43,7 +49,7 @@ export default function Dashboard({ db, session, slug, Mfa }) {
     setMsg('Uploading…')
     const path = `${session.user.id}/${shop.id}-${Date.now()}.${f.type === 'video/webm' ? 'webm' : 'mp4'}`
     const { error } = await db.storage.from('videos').upload(path, f)
-    if (error) return setMsg(error.message)
+    if (error) return setMsg('Could not upload that video.')
     patch('shops', shop.id, { video: db.storage.from('videos').getPublicUrl(path).data.publicUrl })
   }
   async function swap(id, f) {
@@ -56,9 +62,8 @@ export default function Dashboard({ db, session, slug, Mfa }) {
   const PAGES = [['orders', '🧾', 'Orders', `${orders.filter(o => o.status === 'new').length} new`], ['products', '➕', 'Add products', `${shop.items.length} on your shop`], ['design', '🎨', 'Design', 'Banner, photos and text'], ['settings', '⚙️', 'Settings', 'Name, WhatsApp, hours'], ['share', '📣', 'Share', 'Link and QR code']]
   return <main className={`dash d-${tab || 'home'}`}>
     <header>{tab ? <button onClick={() => setTab('')}>← Dashboard</button> : <small>Your shop</small>}<h1>{PAGES.find(p => p[0] === tab)?.[2] || shop.name}</h1><a href={`/s/${slug}`}>Open shop page ↗</a></header>
-    <p role="status">{msg}</p>
     {!tab && <><nav>{PAGES.map(([k, icon, name, note]) => <button key={k} className={`d-${k}`} onClick={() => setTab(k)}><span>{icon}</span><b>{name}</b><small>{note}</small></button>)}</nav>
-      <button className="plain" onClick={() => db.auth.signOut().then(() => location.reload())}>Sign out</button></>}
+      <button className="plain" onClick={() => db.auth.signOut({ scope: 'local' }).then(() => location.reload())}>Sign out</button></>}
     {tab === 'share' && <><p>{location.origin}/s/{slug}</p><button onClick={() => navigator.clipboard.writeText(`${location.origin}/s/${slug}`).then(() => setMsg('Link copied.'))}>Copy link</button> <button className="plain" onClick={() => download(shop)}>Download website files</button>
       {qr && <p><a href={qr} download={`${slug}-qr.png`}><img src={qr} alt="QR code for your shop" width="200" /></a><br /><a className="button" href={qr} download={`${slug}-qr.png`}>Download QR code</a></p>}</>}
     {tab === 'orders' && <>

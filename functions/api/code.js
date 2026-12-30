@@ -1,3 +1,4 @@
+import { human } from '../../lib/turnstile.js'
 const json = (d, status = 200) => Response.json(d, { status })
 export async function onRequestPost({ request, env }) {
   const url = new URL(request.url)
@@ -7,6 +8,8 @@ export async function onRequestPost({ request, env }) {
   const { id, email } = await u.json()
   if (!env.SUPABASE_SECRET_KEY) return json({ error: 'SUPABASE_SECRET_KEY is missing in Cloudflare. Add it, then redeploy.' }, 500)
   if (!env.RESEND_API_KEY) return json({ error: 'RESEND_API_KEY is missing in Cloudflare. Add it, then redeploy.' }, 500)
+  const { token } = await request.json().catch(() => ({}))
+  if (!await human(env, token, request)) return json({ error: 'check' }, 403)
   const c = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/issue_code`, { method: 'POST', headers: { apikey: env.SUPABASE_SECRET_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_user: id }) })
   if (!c.ok) {
     console.log('issue_code', c.status, await c.text())
@@ -19,7 +22,7 @@ export async function onRequestPost({ request, env }) {
   if (!code) {
     const q = await fetch(`${env.SUPABASE_URL}/rest/v1/email_codes?user_id=eq.${id}&select=sent,day,sent_at`, { headers: { apikey: env.SUPABASE_SECRET_KEY } })
     const row = q.ok ? (await q.json())[0] : null, today = new Date().toISOString().slice(0, 10)
-    const reset = !row ? null : row.day === today && row.sent >= 10 ? new Date(Date.parse(today) + 864e5).toISOString() : new Date(Date.parse(row.sent_at) + 60000).toISOString()
+    const reset = !row ? null : row.day === today && row.sent >= 5 ? new Date(Date.parse(today) + 864e5).toISOString() : new Date(Date.parse(row.sent_at) + 60000).toISOString()
     return json({ error: 'Code limit reached.', reset }, 429)
   }
   const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({
