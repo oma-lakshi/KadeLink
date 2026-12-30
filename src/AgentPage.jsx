@@ -13,6 +13,8 @@ function copy(from, to) {
     }
   }
 }
+// the menu sits in the shadow root, where shop.css cannot reach: keep product photos inside their boxes
+const PIC = ':where(.page .cards .pic){aspect-ratio:4/3}.page .cards .pic{width:100%;box-sizing:border-box;position:relative;overflow:hidden;display:grid;place-items:center}.page .cards .pic img{position:absolute;inset:0;width:100%!important;height:100%!important;object-fit:cover;margin:0!important}'
 const BASE = '.flip img{filter:invert(1) hue-rotate(180deg)}.page{min-height:100%}[data-lang=en] :is(.l-si,.l-ta),[data-lang=si] :is(.l-en,.l-ta),[data-lang=ta] :is(.l-en,.l-si){display:none!important}.find{display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 1.5rem}.find input{flex:1 1 100%;min-width:0;box-sizing:border-box;font:inherit;padding:.8rem 1.2rem;border-radius:2rem;border:2px solid currentColor;background:transparent;color:inherit}.find button{font:inherit;padding:.4rem 1rem;border-radius:2rem;border:2px solid currentColor;background:transparent;color:inherit;cursor:pointer;opacity:.65}.find button[aria-pressed=true]{opacity:1;font-weight:800;border-width:3px}.page .gallery.fan{display:flex;justify-content:center;align-items:center;max-width:60rem;margin:0 auto;padding:2.5rem 1rem 3.5rem}.page .gallery.fan img{width:min(28%,14rem);height:auto;aspect-ratio:3/4;object-fit:cover;margin:0 -1%;border-radius:1rem;box-shadow:0 14px 32px rgba(0,0,0,.22);transform:rotate(calc(var(--i)*5deg)) translateY(calc(var(--i)*var(--i)*7px))}.page .gallery.fan img{position:relative;transition:transform .35s}.page .gallery.fan img[style="--i: 0;"]{z-index:1;transform:scale(1.1)}.page .gallery.fan img:not(:only-child):is(:hover,:active){z-index:2;transform:scale(1.18)!important}.page .gallery.fan img:only-child{width:min(100%,32rem);aspect-ratio:4/3;transform:none}'
 // last line of defence: any text too close to its background is repainted black or white
 const rgb = v => [...(v || '').matchAll(/rgba?\(([^)]+)\)/g)].map(m => m[1].split(/[ ,/]+/).map(Number)).filter(c => !(c[3] < .5))
@@ -42,7 +44,7 @@ export default function AgentPage({ page, lang, at, go, slots, hideHero }) {
   const host = useRef(), [found, setFound] = useState({}), nav = useRef(go); nav.current = go
   useEffect(() => {
     const root = host.current.shadowRoot || host.current.attachShadow({ mode: 'open' })
-    const sheet = new CSSStyleSheet(); sheet.replaceSync(page.css + BASE); root.adoptedStyleSheets = [sheet]
+    const sheet = new CSSStyleSheet(); sheet.replaceSync(page.css + BASE + PIC); root.adoptedStyleSheets = [sheet]
     const box = document.createElement('div'); box.className = 'page'
     copy(new DOMParser().parseFromString(page.html, 'text/html').body, box)
     box.onclick = e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); const id = a.getAttribute('href')?.slice(1)
